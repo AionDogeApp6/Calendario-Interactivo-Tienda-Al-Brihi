@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calendario Interactivo - Tienda Al Brihi</title>
+    <style>
+        :root {
+            /* Tema por defecto: Navidad Azul y Plateado */
+            --bg-main: #061024;
+            --bg-card: #0c1d3d;
+            --bg-card-header: linear-gradient(135deg, #0f2952 0%, #1e4278 100%);
+            --accent-primary: #38bdf8;
+            --accent-secondary: #e2e8f0;
+            --silver-gradient: linear-gradient(135deg, #f8fafc 0%, #cbd5e1 45%, #94a3b8 70%, #f1f5f9 100%);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border-color: rgba(203, 213, 225, 0.25);
+            --sunday-color: #f87171;
+            --holiday-bg: rgba(56, 189, 248, 0.22);
+            --today-ring: #38bdf8;
+        }
+
+        /* Temas Dinámicos (Enero - Noviembre) */
+        body.theme-enero {
+            --bg-main: #091526;
+            --bg-card: #10233f;
+            --bg-card-header: linear-gradient(135deg, #0284c7, #0369a1);
+            --accent-primary: #38bdf8;
+            --accent-secondary: #bae6fd;
+        }
+        body.theme-febrero {
+            --bg-main: #1f0a1d;
+            --bg-card: #331130;
+            --bg-card-header: linear-gradient(135deg, #be185d, #9d174d);
+            --accent-primary: #f472b6;
+            --accent-secondary: #fbcfe8;
+        }
+        body.theme-primavera {
+            --bg-main: #071e16;
+            --bg-card: #0d3326;
+            --bg-card-header: linear-gradient(135deg, #059669, #047857);
+            --accent-primary: #34d399;
+            --accent-secondary: #a7f3d0;
+        }
+        body.theme-verano {
+            --bg-main: #1c1305;
+            --bg-card: #2e2009;
+            --bg-card-header: linear-gradient(135deg, #d97706, #b45309);
+            --accent-primary: #fbbf24;
+            --accent-secondary: #fde68a;
+        }
+        body.theme-clases {
+            --bg-main: #0b132b;
+            --bg-card: #1c2541;
+            --bg-card-header: linear-gradient(135deg, #2563eb, #1d4ed8);
+            --accent-primary: #60a5fa;
+            --accent-secondary: #dbeafe;
+        }
+        body.theme-otono {
+            --bg-main: #1a0f0a;
+            --bg-card: #2d1a12;
+            --bg-card-header: linear-gradient(135deg, #c2410c, #9a3412);
+            --accent-primary: #fb923c;
+            --accent-secondary: #fed7aa;
+        }
+        body.theme-blackfriday {
+            --bg-main: #09090b;
+            --bg-card: #18181b;
+            --bg-card-header: linear-gradient(135deg, #27272a, #18181b);
+            --accent-primary: #eab308;
+            --accent-secondary: #fef08a;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            min-height: 100vh;
+            overflow-x: hidden;
+            transition: background-color 0.6s ease;
+            position: relative;
+        }
+
+        /* Lienzo de nieve y estrellas (Activo en Navidad) */
+        #snowCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        /* Guirnalda de luces navideñas */
+        .christmas-lights {
+            display: flex;
+            justify-content: space-around;
+            padding: 6px 0;
+            background: rgba(4, 12, 28, 0.9);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+            overflow: hidden;
+        }
+        .light-bulb {
+            width: 12px;
+            height: 18px;
+            border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+            animation: glow 1.6s infinite alternate;
+        }
+        .light-bulb:nth-child(odd) {
+            background: #e0f2fe;
+            box-shadow: 0 0 12px #38bdf8, 0 0 20px #bae6fd;
+        }
+        .light-bulb:nth-child(even) {
+            background: #cbd5e1;
+            box-shadow: 0 0 12px #ffffff, 0 0 18px #94a3b8;
+            animation-delay: 0.8s;
+        }
+        @keyframes glow {
+            0% { opacity: 0.35; transform: scale(0.92); }
+            100% { opacity: 1; transform: scale(1.08); }
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 16px;
+            position: relative;
+            z-index: 10;
+        }
+
+        /* Barra de control superior */
+        .top-controls {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(8px);
+            padding: 10px 14px;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            margin-bottom: 16px;
+            font-size: 0.85rem;
+        }
+        .astro-info {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            align-items: center;
+        }
+        .astro-badge {
+            background: rgba(255, 255, 255, 0.08);
+            padding: 5px 10px;
+            border-radius: 20px;
+            border: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .sim-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        select {
+            background: #0f172a;
+            color: #f8fafc;
+            border: 1px solid var(--accent-primary);
+            padding: 5px 8px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            outline: none;
+        }
+
+        /* Cabecera Principal */
+        header.brand-header {
+            background: var(--bg-card);
+            border: 2px solid var(--border-color);
+            border-radius: 16px;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+            margin-bottom: 18px;
+            position: relative;
+            overflow: hidden;
+        }
+        .brand-top-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 12px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .brand-title {
+            font-size: clamp(1.6rem, 4vw, 2.4rem);
+            font-weight: 800;
+            letter-spacing: 1.5px;
+            background: var(--silver-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 2px 10px rgba(255, 255, 255, 0.15);
+        }
+        .year-badge {
+            font-size: clamp(1.4rem, 3vw, 2rem);
+            font-weight: 800;
+            color: var(--accent-primary);
+            background: rgba(255, 255, 255, 0.06);
+            padding: 4px 16px;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+        }
+        .season-banner {
+            margin: 10px auto;
+            max-width: 820px;
+        }
+        .season-title {
+            font-size: clamp(1.15rem, 2.8vw, 1.55rem);
+            font-weight: 700;
+            color: var(--accent-secondary);
+            margin-bottom: 6px;
+        }
+        .season-desc {
+            font-size: 0.95rem;
+            color: var(--text-muted);
+            line-height: 1.45;
+        }
+
+       /* Barra de Marketing y Contacto Rápido */
+        .action-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .action-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            gap: 8px;
+        }
+        .action-label {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--accent-primary);
+            font-weight: 700;
+        }
+        .phone-list {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 6px;
+        }
+        .btn-wa {
+            background: rgba(37, 211, 102, 0.15);
+            color: #4ade80;
+            border: 1px solid rgba(74, 222, 128, 0.4);
+            padding: 6px 10px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 0.85rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            transition: all 0.2s;
+        }
+        .btn-wa:hover {
+            background: #22c55e;
+            color: #052e16;
+            transform: translateY(-2px);
+        }
+
+        .btn-pay {
+            background: var(--silver-gradient);
+            color: #0f172a;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 800;
+            cursor: pointer;
+            width: 100%;
+            box-shadow: 0 4px 15px rgba(56, 189, 248, 0.35);
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .btn-pay:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(56, 189, 248, 0.55);
+        }
+
+        .btn-catalog {
+            background: linear-gradient(135deg, #0284c7, #38bdf8);
+            color: #ffffff;
+            text-decoration: none;
+            padding: 11px 18px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 0.95rem;
+            width: 100%;
+            display: inline-block;
+            transition: transform 0.2s;
+        }
+        .btn-catalog:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.1);
+        }
+
+        .ig-link {
+            color: var(--accent-secondary);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 8px 14px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid var(--border-color);
+            width: 100%;
+            transition: background 0.2s;
+        }
+        .ig-link:hover {
+            background: rgba(255, 255, 255, 0.14);
+          }
+
+      /* Cuadrícula de 12 Meses */
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+            gap: 16px;
+        }
+        .month-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+            transition: transform 0.25s ease, border-color 0.25s ease;
+        }
+        .month-card.active-month {
+            border: 2px solid var(--accent-primary);
+            box-shadow: 0 0 22px rgba(56, 189, 248, 0.3);
+        }
+        .month-header {
+            background: var(--bg-card-header);
+            padding: 10px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 800;
+            font-size: 1rem;
+            letter-spacing: 0.8px;
+            color: #ffffff;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .month-season-tag {
+            font-size: 0.7rem;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-weight: 600;
+        }
+        .weekdays {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            text-align: center;
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 8px 6px 4px;
+            color: var(--accent-primary);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .weekdays span:last-child {
+            color: var(--sunday-color);
+        }
+        .days-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            padding: 6px;
+            gap: 3px;
+            text-align: center;
+        }
+        .day-cell {
+            aspect-ratio: 1 / 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.88rem;
+            border-radius: 8px;
+            position: relative;
+            cursor: default;
+            user-select: none;
+        }
+        .day-cell.sunday {
+            color: var(--sunday-color);
+            font-weight: 700;
+        }
+        .day-cell.holiday {
+            background: var(--holiday-bg);
+            border: 1px solid var(--accent-primary);
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .day-cell.today {
+            background: var(--accent-primary);
+            color: #061024;
+            font-weight: 900;
+            box-shadow: 0 0 10px var(--accent-primary);
+        }
+        .holiday-dot {
+            width: 4px;
+            height: 4px;
+            background: var(--accent-secondary);
+            border-radius: 50%;
+            margin-top: 2px;
+        }
+
+        /* Panel de Efemérides del Mes */
+        .efemerides-box {
+            margin-top: 20px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 16px;
+        }
+        .efemerides-box h3 {
+            color: var(--accent-primary);
+            margin-bottom: 10px;
+            font-size: 1.05rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .efemerides-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .efemeride-pill {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid var(--border-color);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+        }
+
+       /* Footer */
+        footer {
+            margin-top: 24px;
+            padding: 16px;
+            text-align: center;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            border-top: 1px solid var(--border-color);
+        }
+
+        /* Modal Pago Móvil */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.85);
+            backdrop-filter: blur(6px);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            padding: 16px;
+        }
+        .modal-overlay.open {
+            display: flex;
+        }
+        .modal-card {
+            background: #0f172a;
+            border: 2px solid var(--accent-primary);
+            border-radius: 16px;
+            max-width: 420px;
+            width: 100%;
+            padding: 22px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.7);
+            position: relative;
+        }
+        .modal-close {
+            position: absolute;
+            top: 14px;
+            right: 16px;
+            background: none;
+            border: none;
+            color: #94a3b8;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+        .pm-data-box {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 14px;
+            margin: 14px 0;
+            font-size: 0.95rem;
+            line-height: 1.7;
+        }
+        .pm-row {
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 1px dashed rgba(255, 255, 255, 0.1);
+            padding: 4px 0;
+        }
+        .pm-row:last-child { border-bottom: none; }
+        .btn-copy {
+            background: #22c55e;
+            color: #052e16;
+            border: none;
+            padding: 12px;
+            width: 100%;
+            border-radius: 10px;
+            font-weight: 800;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-copy:hover {
+            background: #4ade80;
+        }
+
+        /* Toast de notificación */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: #38bdf8;
+            color: #061024;
+            padding: 10px 22px;
+            border-radius: 30px;
+            font-weight: 800;
+            font-size: 0.9rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            transition: transform 0.35s ease;
+            z-index: 200;
+            text-align: center;
+        }
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
+    </style>
+</head>
+  <body>
+
+    <canvas id="snowCanvas"></canvas>
+
+    <!-- Luces navideñas superiores -->
+    <div class="christmas-lights" id="lightsBar"></div>
+
+    <div class="container">
+        <!-- Barra superior: Astronomía y Simulador de Temporada -->
+        <div class="top-controls">
+            <div class="astro-info">
+                <div class="astro-badge" id="moonBadge">🌙 Cargando fase lunar...</div>
+                <div class="astro-badge" id="seasonAstroBadge">🌍 Cargando estación...</div>
+            </div>
+            <div class="sim-controls">
+                <label for="simMonth">Vista previa:</label>
+                <select id="simMonth">
+                    <option value="auto">Fecha Actual (Auto)</option>
+                    <option value="11">Diciembre (Navidad Azul/Plata)</option>
+                    <option value="0">Enero (Año Nuevo / Rebajas)</option>
+                    <option value="1">Febrero (Amor y Carnaval)</option>
+                    <option value="2">Marzo (Primavera)</option>
+                    <option value="3">Abril (Semana Santa)</option>
+                    <option value="4">Mayo (Mes de las Madres)</option>
+                    <option value="5">Junio (Mes de los Padres)</option>
+                    <option value="6">Julio (Vacaciones)</option>
+                    <option value="7">Agosto (Temporada Escolar)</option>
+                    <option value="8">Septiembre (Regreso a Clases)</option>
+                    <option value="9">Octubre (Otoño / Ofertas)</option>
+                    <option value="10">Noviembre (Black Friday)</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Cabecera de Marca -->
+        <header class="brand-header">
+            <div class="brand-top-row">
+                <div class="brand-title">TIENDA AL BRIHI</div>
+                <div class="year-badge" id="displayYear">2027</div>
+            </div>
+            <div class="season-banner">
+                <div class="season-title" id="seasonHeadline">✨ ¡Feliz Navidad y Próspero Año Nuevo! ✨</div>
+                <p class="season-desc" id="seasonMessage">
+                    Agradecemos profundamente tu confianza y preferencia durante este año. Que esta Navidad llene tu hogar de paz, alegría y unión familiar, y que el nuevo año venga cargado de salud, éxitos y bendiciones. ¡Seguimos a tu servicio!
+                </p>
+            </div>
+        </header>
+
+        <!-- Barra de Marketing, Pagos y Contacto -->
+        <section class="action-bar">
+            <div class="action-card">
+                <span class="action-label">📲 WhatsApp Directo</span>
+                <div class="phone-list">
+                    <a href="https://wa.me/584145501269?text=Hola%20Tienda%20Al%20Brihi,%20vengo%20desde%20su%20calendario%20digital" target="_blank" rel="noopener noreferrer" class="btn-wa">0414-5501269</a>
+                    <a href="https://wa.me/584245702230?text=Hola%20Tienda%20Al%20Brihi,%20vengo%20desde%20su%20calendario%20digital" target="_blank" rel="noopener noreferrer" class="btn-wa">0424-5702230</a>
+                    <a href="https://wa.me/584145834403?text=Hola%20Tienda%20Al%20Brihi,%20vengo%20desde%20su%20calendario%20digital" target="_blank" rel="noopener noreferrer" class="btn-wa">0414-5834403</a>
+                </div>
+            </div>
+
+            <div class="action-card">
+                <span class="action-label">💳 Pago Rápido</span>
+                <button type="button" class="btn-pay" id="openPayModal">
+                    <span>💠 Pagar a Al Brihi</span>
+                </button>
+            </div>
+
+            <div class="action-card">
+                <span class="action-label">🛍️ Productos y Ofertas</span>
+                <a href="https://brihi.my.canva.site/" target="_blank" rel="noopener noreferrer" class="btn-catalog">
+                    Ver Catálogo Digital ↗
+                </a>
+            </div>
+
+            <div class="action-card">
+                <span class="action-label">📸 Comunidad</span>
+                <a href="https://instagram.com/tiendaalbrihioficial" target="_blank" rel="noopener noreferrer" class="ig-link">
+                    @tiendaalbrihioficial
+                </a>
+            </div>
+        </section>
+      <!-- Cuadrícula Anual de Calendario -->
+        <main class="calendar-grid" id="calendarGrid"></main>
+
+        <!-- Efemérides y Fechas Comerciales Destacadas -->
+        <section class="efemerides-box">
+            <h3 id="efemeridesTitle">📅 Efemérides y Temporadas del Mes</h3>
+            <div class="efemerides-list" id="efemeridesList"></div>
+        </section>
+
+        <footer>
+            <strong>Tienda Al Brihi</strong> • Atención directa por WhatsApp • Catálogo oficial en línea
+        </footer>
+    </div>
+
+    <!-- Modal de Pago Móvil -->
+    <div class="modal-overlay" id="payModal">
+        <div class="modal-card">
+            <button type="button" class="modal-close" id="closePayModal" aria-label="Cerrar">&times;</button>
+            <h2 style="color: var(--accent-primary); font-size: 1.3rem;">💠 Pago Móvil - Tienda Al Brihi</h2>
+            <p style="font-size: 0.85rem; color: #94a3b8; margin-top: 4px;">
+                Copia los datos directamente para realizar tu transferencia rápida desde tu banco:
+            </p>
+            <div class="pm-data-box" id="pmDataBox"></div>
+            <button type="button" class="btn-copy" id="copyPmBtn">📋 Copiar Datos de Pago Móvil</button>
+        </div>
+    </div>
+
+    <!-- Notificación Flotante -->
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // ==========================================
+        // 1. CONFIGURACIÓN DE DATOS DE LA TIENDA
+        // ==========================================
+        const CONFIGURACION_TIENDA = {
+            pagoMovil: {
+                banco: "Venezuela 0102",
+                telefono: "04145501289",
+                cedula: "25306125",
+                titular: "Tienda Al Brihi"
+            }
+        };
+
+        // ==========================================
+        // 2. BASE DE DATOS DE TEMPORADAS Y EFEMÉRIDES
+        // ==========================================
+        const TEMPORADAS_MENSUALES = [
+            {
+                mes: "ENERO",
+                tema: "theme-enero",
+                tag: "Año Nuevo",
+                titulo: "🚀 ¡Bienvenido Enero! Nuevas Metas y Grandes Ofertas",
+                mensaje: "Comienza el año equipando tu hogar con los mejores precios. Aprovecha nuestras promociones de inicio de año con despacho garantizado.",
+                efemerides: [
+                    { dia: 1, nombre: "Año Nuevo" },
+                    { dia: 6, nombre: "Día de Reyes" },
+                    { dia: 14, nombre: "Día de la Divina Pastora (Lara)" },
+                    { dia: 15, nombre: "Día del Maestro" }
+                ]
+            },
+            {
+                mes: "FEBRERO",
+                tema: "theme-febrero",
+                tag: "Amor y Carnaval",
+                titulo: "💖 Mes del Amor, la Amistad y Alegría de Carnaval",
+                mensaje: "Sorprende a esa persona especial con detalles únicos de belleza, hogar y utilidad. ¡Consulta nuestros combos de temporada!",
+                efemerides: [
+                    { dia: 12, nombre: "Día de la Juventud" },
+                    { dia: 14, nombre: "Día del Amor y la Amistad" },
+                    { dia: 20, nombre: "Día de la Federación" }
+                ]
+            },
+            {
+                mes: "MARZO",
+                tema: "theme-primavera",
+                tag: "Mes de la Mujer",
+                titulo: "🌸 Marzo: Celebramos la Fuerza y Elegancia de la Mujer",
+                mensaje: "Renueva tu estilo y tu hogar con nuestra línea de cuidado personal y artículos prácticos diseñados para ti.",
+                efemerides: [
+                    { dia: 8, nombre: "Día Internacional de la Mujer" },
+                    { dia: 19, nombre: "Día de San José" },
+                    { dia: 20, nombre: "Equinoccio de Primavera" }
+                ]
+            },
+            {
+                mes: "ABRIL",
+                tema: "theme-primavera",
+                tag: "Semana Santa",
+                titulo: "🌿 Abril de Encuentro Familiar y Renovación",
+                mensaje: "Todo lo que necesitas para compartir en familia y mantener tu hogar impecable en esta temporada.",
+                efemerides: [
+                    { dia: 19, nombre: "Declaración de la Independencia" },
+                    { dia: 22, nombre: "Día de la Tierra" },
+                    { dia: 23, nombre: "Día del Libro y del Idioma" }
+                ]
+            },
+            {
+                mes: "MAYO",
+                tema: "theme-febrero",
+                tag: "Mes de las Madres",
+                titulo: "💐 ¡Feliz Mes de las Madres! El Regalo Ideal Está Aquí",
+                mensaje: "Consiente a mamá como se merece. Encuentra electrodomésticos, artículos de belleza y detalles inolvidables en nuestro catálogo.",
+                efemerides: [
+                    { dia: 1, nombre: "Día del Trabajador" },
+                    { dia: 10, nombre: "Día de las Madres (2do Domingo)" },
+                    { dia: 15, nombre: "Día Internacional de la Familia" }
+                ]
+            },
+            {
+                mes: "JUNIO",
+                tema: "theme-clases",
+                tag: "Mes de los Padres",
+                titulo: "👔 Junio: Celebrando a Papá y la Llegada del Verano",
+                mensaje: "Herramientas, utilidad y regalos prácticos para papá. Pregunta por nuestras opciones disponibles para entrega inmediata.",
+                efemerides: [
+                    { dia: 21, nombre: "Día del Padre (3er Domingo) / Solsticio" },
+                    { dia: 24, nombre: "Batalla de Carabobo" },
+                    { dia: 27, nombre: "Día del Periodista" }
+                ]
+            },
+            {
+                mes: "JULIO",
+                tema: "theme-verano",
+                tag: "Vacaciones",
+                titulo: "☀️ Julio de Vacaciones y Celebración Patria",
+                mensaje: "Disfruta el verano con soluciones prácticas para el hogar y el descanso familiar. ¡Escríbenos al WhatsApp!",
+                efemerides: [
+                    { dia: 5, nombre: "Día de la Independencia" },
+                    { dia: 19, nombre: "Día del Niño (3er Domingo)" },
+                    { dia: 24, nombre: "Natalicio del Libertador" }
+                ]
+            },
+            {
+                mes: "AGOSTO",
+                tema: "theme-verano",
+                tag: "Pre-Temporada",
+                titulo: "🎒 Agosto: Prepárate con Anticipación para el Nuevo Ciclo",
+                mensaje: "Organiza tu hogar y aprovecha nuestros precios especiales antes del regreso a clases.",
+                efemerides: [
+                    { dia: 3, nombre: "Día de la Bandera" },
+                    { dia: 15, nombre: "Temporada Vacacional" }
+                ]
+            },
+            {
+                mes: "SEPTIEMBRE",
+                tema: "theme-clases",
+                tag: "Regreso a Clases",
+                titulo: "📚 Septiembre: Regreso a Clases con Energía y Organización",
+                mensaje: "Equipa a los tuyos con artículos de utilidad diaria, termos, loncheras y soluciones para el hogar.",
+                efemerides: [
+                    { dia: 8, nombre: "Día de la Virgen del Valle" },
+                    { dia: 14, nombre: "Fundación de Barquisimeto" },
+                    { dia: 22, nombre: "Equinoccio de Otoño" }
+                ]
+            },
+            {
+                mes: "OCTUBRE",
+                tema: "theme-otono",
+                tag: "Temporada Otoño",
+                titulo: "🍂 Octubre: Renovación del Hogar y Grandes Descuentos",
+                mensaje: "Adelanta tus compras de fin de año con la mejor atención personalizada en Tienda Al Brihi.",
+                efemerides: [
+                    { dia: 12, nombre: "Día de la Resistencia Indígena" },
+                    { dia: 31, nombre: "Noche de Brujas / Ofertas Especiales" }
+                ]
+            },
+            {
+              mes: "NOVIEMBRE",
+                tema: "theme-blackfriday",
+                tag: "Black Friday",
+                titulo: "🏷️ Noviembre de Black Friday y Pre-Navidad",
+                mensaje: "¡Los precios más esperados del año llegaron! Asegura tus regalos navideños antes que se agoten.",
+                efemerides: [
+                    { dia: 18, nombre: "Día de la Chinita" },
+                    { dia: 27, nombre: "Viernes Negro (Black Friday)" }
+                ]
+            },
+            {
+                mes: "DICIEMBRE",
+                tema: "theme-navidad",
+                tag: "❄️ Navidad",
+                titulo: "❄️✨ ¡Feliz Navidad y Próspero Año Nuevo! ✨❄️",
+                mensaje: "Agradecemos profundamente tu confianza y preferencia durante este año. Que esta Navidad llene tu hogar de paz, alegría y unión familiar, y que el próximo año venga cargado de salud, éxitos y bendiciones. ¡Seguimos a tu servicio!",
+                efemerides: [
+                    { dia: 8, nombre: "Día de la Inmaculada Concepción" },
+                    { dia: 17, nombre: "Conmemoración del Libertador" },
+                    { dia: 21, nombre: "Solsticio de Invierno / Espíritu de la Navidad" },
+                    { dia: 24, nombre: "Nochebuena" },
+                    { dia: 25, nombre: "Navidad" },
+                    { dia: 31, nombre: "Fin de Año" }
+                ]
+            }
+        ];
+
+        // ==========================================
+        // 3. CÁLCULO ASTRONÓMICO (LUNA Y ESTACIONES)
+        // ==========================================
+        function obtenerFaseLunar(fecha) {
+            const lp = 2551443;
+            const nuevaLunaRef = new Date(1970, 0, 7, 20, 35, 0).getTime() / 1000;
+            const ahora = fecha.getTime() / 1000;
+            const fase = ((ahora - nuevaLunaRef) % lp) / lp;
+            const edadDias = fase * 29.53;
+
+            if (edadDias < 1.84) return "🌑 Luna Nueva";
+            if (edadDias < 5.53) return "🌒 Luna Creciente";
+            if (edadDias < 9.22) return "🌓 Cuarto Creciente";
+            if (edadDias < 12.91) return "🌔 Gibosa Creciente";
+            if (edadDias < 16.61) return "🌕 Luna Llena";
+            if (edadDias < 20.30) return "🌖 Gibosa Menguante";
+            if (edadDias < 23.99) return "🌗 Cuarto Menguante";
+            if (edadDias < 27.68) return "🌘 Luna Menguante";
+            return "🌑 Luna Nueva";
+        }
+
+        function obtenerEstacion(fecha) {
+            const mes = fecha.getMonth();
+            const dia = fecha.getDate();
+            if ((mes === 2 && dia >= 20) || mes === 3 || mes === 4 || (mes === 5 && dia < 21)) {
+                return "🌸 Estación: Primavera";
+            }
+            if ((mes === 5 && dia >= 21) || mes === 6 || mes === 7 || (mes === 8 && dia < 22)) {
+                return "☀️ Estación: Verano";
+            }
+            if ((mes === 8 && dia >= 22) || mes === 9 || mes === 10 || (mes === 11 && dia < 21)) {
+                return "🍂 Estación: Otoño";
+            }
+            return "❄️ Estación: Invierno";
+        }
+
+        // ==========================================
+        // 4. EFECTO VISUAL DE NIEVE Y ESTRELLAS (DICIEMBRE)
+        // ==========================================
+        const canvas = document.getElementById("snowCanvas");
+        const ctx = canvas.getContext("2d");
+        let particles = [];
+        let animacionActiva = false;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener("resize", resizeCanvas);
+        resizeCanvas();
+
+        function crearParticulas() {
+            particles = [];
+            const cantidad = Math.min(75, Math.floor(window.innerWidth / 14));
+            for (let i = 0; i < cantidad; i++) {
+                particles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    r: Math.random() * 3 + 1.2,
+                    speedY: Math.random() * 1.1 + 0.4,
+                    speedX: Math.random() * 0.6 - 0.3,
+                    esEstrella: Math.random() > 0.65,
+                    alpha: Math.random() * 0.7 + 0.3
+                });
+            }
+        }
+
+        function dibujarParticulas() {
+            if (!animacionActiva) {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                return;
+            }
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let p of particles) {
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                if (p.esEstrella) {
+                    ctx.fillStyle = "#e0f2fe";
+                    ctx.shadowBlur = 8;
+                    ctx.shadowColor = "#38bdf8";
+                    ctx.font = `${Math.floor(p.r * 4)}px sans-serif`;
+                    ctx.fillText("✦", p.x, p.y);
+                } else {
+                    ctx.beginPath();
+                    ctx.fillStyle = "#f8fafc";
+                    ctx.shadowBlur = 6;
+                    ctx.shadowColor = "#cbd5e1";
+                    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+
+                p.y += p.speedY;
+                p.x += p.speedX;
+                if (p.y > canvas.height) {
+                    p.y = -10;
+                    p.x = Math.random() * canvas.width;
+                }
+            }
+            requestAnimationFrame(dibujarParticulas);
+        }
+
+        function generarLuces() {
+            const bar = document.getElementById("lightsBar");
+            bar.innerHTML = "";
+            const num = Math.floor(window.innerWidth / 36);
+            for (let i = 0; i < num; i++) {
+                const bulb = document.createElement("div");
+                bulb.className = "light-bulb";
+                bar.appendChild(bulb);
+            }
+        }
+        generarLuces();
+        window.addEventListener("resize", generarLuces);
+
+        // ==========================================
+        // 5. RENDERIZADO DEL CALENDARIO Y TEMPORADAS
+        // ==========================================
+        function mostrarToast(texto) {
+            const toast = document.getElementById("toast");
+            toast.textContent = texto;
+            toast.classList.add("show");
+            setTimeout(() => toast.classList.remove("show"), 3000);
+        }
+
+        function renderizarTodo() {
+            const fechaReal = new Date();
+            const selector = document.getElementById("simMonth").value;
+            const mesActivoIndex = selector === "auto" ? fechaReal.getMonth() : parseInt(selector, 10);
+
+            const anioMostrar = (fechaReal.getMonth() === 11 && fechaReal.getFullYear() === 2026)
+                ? 2027
+                : fechaReal.getFullYear();
+
+            document.getElementById("displayYear").textContent = anioMostrar;
+
+            document.getElementById("moonBadge").textContent = obtenerFaseLunar(fechaReal);
+            document.getElementById("seasonAstroBadge").textContent = obtenerEstacion(fechaReal);
+
+            const dataMes = TEMPORADAS_MENSUALES[mesActivoIndex];
+            document.body.className = dataMes.tema === "theme-navidad" ? "" : dataMes.tema;
+            document.getElementById("seasonHeadline").textContent = dataMes.titulo;
+            document.getElementById("seasonMessage").textContent = dataMes.mensaje;
+
+            const lightsBar = document.getElementById("lightsBar");
+            if (mesActivoIndex === 11) {
+                lightsBar.style.display = "flex";
+                if (!animacionActiva) {
+                    animacionActiva = true;
+                    crearParticulas();
+                    dibujarParticulas();
+                }
+            } else {
+                lightsBar.style.display = "none";
+                animacionActiva = false;
+      }
+
+          document.getElementById("efemeridesTitle").textContent = `📅 Efemérides y Fechas Clave de ${dataMes.mes}`;
+            const efemList = document.getElementById("efemeridesList");
+            efemList.innerHTML = dataMes.efemerides
+                .map(e => `<div class="efemeride-pill"><strong>${e.dia} ${dataMes.mes.slice(0,3)}:</strong> ${e.nombre}</div>`)
+                .join("");
+
+            const grid = document.getElementById("calendarGrid");
+            grid.innerHTML = "";
+
+            TEMPORADAS_MENSUALES.forEach((infoMes, idx) => {
+                const card = document.createElement("article");
+                card.className = "month-card" + (idx === mesActivoIndex ? " active-month" : "");
+
+                let primerDia = new Date(anioMostrar, idx, 1).getDay();
+                primerDia = (primerDia === 0) ? 6 : primerDia - 1;
+                const totalDias = new Date(anioMostrar, idx + 1, 0).getDate();
+
+                let celdasHTML = "";
+                for (let b = 0; b < primerDia; b++) {
+                    celdasHTML += `<div class="day-cell"></div>`;
+                }
+
+                for (let d = 1; d <= totalDias; d++) {
+                    const diaSemana = new Date(anioMostrar, idx, d).getDay();
+                    const esDomingo = diaSemana === 0;
+                    const efemeride = infoMes.efemerides.find(e => e.dia === d);
+                    const esHoy = (anioMostrar === fechaReal.getFullYear() && idx === fechaReal.getMonth() && d === fechaReal.getDate());
+
+                    let clases = "day-cell";
+                    if (esDomingo) clases += " sunday";
+                    if (efemeride) clases += " holiday";
+                    if (esHoy) clases += " today";
+
+                    const onclickAttr = efemeride
+                        ? `onclick="mostrarToast('📌 ${d} de ${infoMes.mes}: ${efemeride.nombre}')"`
+                        : "";
+
+                    celdasHTML += `
+                        <div class="${clases}" ${onclickAttr} title="${efemeride ? efemeride.nombre : ''}">
+                            <span>${d}</span>
+                            ${efemeride ? '<span class="holiday-dot"></span>' : ''}
+                        </div>
+                    `;
+                }
+
+                card.innerHTML = `
+                    <div class="month-header">
+                        <span>${infoMes.mes} ${anioMostrar}</span>
+                        <span class="month-season-tag">${infoMes.tag}</span>
+                    </div>
+                    <div class="weekdays">
+                        <span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>
+                    </div>
+                    <div class="days-grid">
+                        ${celdasHTML}
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // ==========================================
+        // 6. LÓGICA DE PAGO MÓVIL (COPIADO DIRECTO)
+        // ==========================================
+        const pm = CONFIGURACION_TIENDA.pagoMovil;
+        document.getElementById("pmDataBox").innerHTML = `
+            <div class="pm-row"><span>Banco:</span> <strong>${pm.banco}</strong></div>
+            <div class="pm-row"><span>Teléfono:</span> <strong>${pm.telefono}</strong></div>
+            <div class="pm-row"><span>Cédula:</span> <strong>${pm.cedula}</strong></div>
+            <div class="pm-row"><span>Comercio:</span> <strong>${pm.titular}</strong></div>
+        `;
+
+        const payModal = document.getElementById("payModal");
+        document.getElementById("openPayModal").onclick = () => payModal.classList.add("open");
+        document.getElementById("closePayModal").onclick = () => payModal.classList.remove("open");
+        payModal.onclick = (e) => { if (e.target === payModal) payModal.classList.remove("open"); };
+
+        document.getElementById("copyPmBtn").onclick = () => {
+            const textoCopiar = `Pago Móvil - ${pm.titular}\nBanco: ${pm.banco}\nTeléfono: ${pm.telefono}\nCédula: ${pm.cedula}`;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(textoCopiar).then(() => {
+                    mostrarToast("✅ ¡Datos de Pago Móvil copiados!");
+                    payModal.classList.remove("open");
+                }).catch(() => {
+                    copiarRespaldo(textoCopiar);
+                });
+            } else {
+                copiarRespaldo(textoCopiar);
+            }
+        };
+
+        function copiarRespaldo(texto) {
+            const area = document.createElement("textarea");
+            area.value = texto;
+            area.style.position = "fixed";
+            area.style.opacity = "0";
+            document.body.appendChild(area);
+            area.select();
+            try {
+                document.execCommand("copy");
+                mostrarToast("✅ ¡Datos de Pago Móvil copiados!");
+                payModal.classList.remove("open");
+            } catch (err) {
+                mostrarToast("⚠️ No se pudo copiar automáticamente");
+            }
+            document.body.removeChild(area);
+        }
+
+        document.getElementById("simMonth").addEventListener("change", renderizarTodo);
+        renderizarTodo();
+    </script>
+</body>
+</html>
+      
+      

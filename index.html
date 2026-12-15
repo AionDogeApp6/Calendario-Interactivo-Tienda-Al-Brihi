@@ -201,7 +201,7 @@
             border-color: var(--accent-primary);
         }
 
-        header.brand-header {
+header.brand-header {
             background: var(--bg-card);
             border: 2px solid var(--border-color);
             border-radius: 16px;
@@ -342,7 +342,7 @@
             width: 100%;
         }
 
-.calendar-grid {
+        .calendar-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
             gap: 14px;
@@ -429,7 +429,7 @@
             margin-top: 1px;
         }
 
-        .efemerides-box {
+.efemerides-box {
             margin-top: 18px;
             background: var(--bg-card);
             border: 1px solid var(--border-color);
@@ -689,7 +689,7 @@
             </div>
         </div>
 
-        <header class="brand-header">
+<header class="brand-header">
             <div class="brand-top-row">
                 <div class="brand-title" id="brandSecretTrigger" title="Tienda Al Brihi">TIENDA AL BRIHI</div>
                 <div class="year-nav">
@@ -836,7 +836,7 @@
         </div>
     </div>
 
-    <!-- MODAL 4: PORTAL DE CLIENTE -->
+<!-- MODAL 4: PORTAL DE CLIENTE -->
     <div class="modal-overlay" id="clientModal">
         <div class="modal-card">
             <button type="button" class="modal-close" data-close="clientModal">&times;</button>
@@ -1039,7 +1039,7 @@
         </div>
     </div>
 
-    <div class="toast" id="toast"></div>
+<div class="toast" id="toast"></div>
 
     <script>
         const ADMIN_PASS = "admin2026";
@@ -1124,7 +1124,7 @@
             }
         }
 
-function mostrarToast(msg) {
+        function mostrarToast(msg) {
             const t = document.getElementById("toast");
             t.textContent = msg;
             t.classList.add("show");
@@ -1477,7 +1477,7 @@ card.innerHTML = `
             return Math.max(0, Number((totalUsd - abonadoUsd).toFixed(2)));
         }
 
-function agregarAbonoACobranza(cobId, monto, moneda, fecha, ref6 = "MANUAL") {
+        function agregarAbonoACobranza(cobId, monto, moneda, fecha, ref6 = "MANUAL") {
             const cob = appData.cobranzas.find(c => c.id === cobId);
             if (!cob) return false;
             const rate = Number(appData.bcvRate || 50);
@@ -1536,7 +1536,7 @@ function agregarAbonoACobranza(cobId, monto, moneda, fecha, ref6 = "MANUAL") {
             mostrarToast("✅ Tarjeta de cobranza creada.");
         });
 
-        function renderAdminCobranza() {
+function renderAdminCobranza() {
             const cont = document.getElementById("adminCobranzaList");
             if (!cont) return;
             const rate = Number(appData.bcvRate || 50);
@@ -1688,7 +1688,7 @@ function agregarAbonoACobranza(cobId, monto, moneda, fecha, ref6 = "MANUAL") {
                     : `<p style="color:#94a3b8;">No hay avisos publicados.</p>`;
             }
 
-const adminList = document.getElementById("adminNotifList");
+            const adminList = document.getElementById("adminNotifList");
             if (adminList) {
                 adminList.innerHTML = appData.notificaciones.map(n => `
                     <div class="cobranza-card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
@@ -1751,7 +1751,7 @@ const adminList = document.getElementById("adminNotifList");
             mostrarToast("🔓 Sala privada abierta.");
         });
 
-        document.querySelectorAll("[data-ctab]").forEach(btn => {
+document.querySelectorAll("[data-ctab]").forEach(btn => {
             btn.addEventListener("click", () => {
                 document.querySelectorAll("[data-ctab]").forEach(b => b.classList.remove("active"));
                 document.querySelectorAll("#clientWorkspace .tab-panel").forEach(p => p.classList.remove("active"));
@@ -2040,7 +2040,7 @@ function renderAgendaList() {
             }
         }
 
-        document.getElementById("connectFirebaseBtn").addEventListener("click", () => {
+document.getElementById("connectFirebaseBtn").addEventListener("click", () => {
             const cfg = {
                 apiKey: document.getElementById("fbApiKey").value.trim(),
                 databaseURL: document.getElementById("fbDbUrl").value.trim().replace(/\/+$/, ""),
@@ -2063,7 +2063,7 @@ function renderAgendaList() {
             mostrarToast("⬇️ Respaldo JSON descargado.");
         });
 
-document.getElementById("importJsonInput").addEventListener("change", e => {
+        document.getElementById("importJsonInput").addEventListener("change", e => {
             const file = e.target.files?.[0];
             if (!file) return;
             const reader = new FileReader();

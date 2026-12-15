@@ -3,10 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Calendario Interactivo - Tienda Al Brihi</title>
+    <title>Calendario Interactivo y Gestión - Tienda Al Brihi</title>
+    <!-- OCR en navegador -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <!-- Firebase Realtime Database (compat para uso directo sin bundler) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
     <style>
         :root {
-            /* Tema por defecto: Navidad Azul y Plateado */
+            /* Tema por defecto: Navidad Azul y Plateado (Diciembre) */
             --bg-main: #061024;
             --bg-card: #0c1d3d;
             --bg-card-header: linear-gradient(135deg, #0f2952 0%, #1e4278 100%);
@@ -18,10 +23,11 @@
             --border-color: rgba(203, 213, 225, 0.25);
             --sunday-color: #f87171;
             --holiday-bg: rgba(56, 189, 248, 0.22);
-            --today-ring: #38bdf8;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --warning: #eab308;
         }
 
-        /* Temas Dinámicos (Enero - Noviembre) */
         body.theme-enero {
             --bg-main: #091526;
             --bg-card: #10233f;
@@ -84,29 +90,24 @@
             color: var(--text-main);
             min-height: 100vh;
             overflow-x: hidden;
-            transition: background-color 0.6s ease;
-            position: relative;
+            transition: background-color 0.5s ease;
         }
 
-        /* Lienzo de nieve y estrellas (Activo en Navidad) */
         #snowCanvas {
             position: fixed;
-            top: 0;
-            left: 0;
+            inset: 0;
             width: 100%;
             height: 100%;
             pointer-events: none;
-            z-index: 50;
+            z-index: 40;
         }
 
-        /* Guirnalda de luces navideñas */
         .christmas-lights {
             display: flex;
             justify-content: space-around;
             padding: 6px 0;
-            background: rgba(4, 12, 28, 0.9);
+            background: rgba(4, 12, 28, 0.92);
             border-bottom: 1px solid rgba(255, 255, 255, 0.15);
-            overflow: hidden;
         }
         .light-bulb {
             width: 12px;
@@ -129,69 +130,85 @@
         }
 
         .container {
-            max-width: 1200px;
+            max-width: 1240px;
             margin: 0 auto;
-            padding: 16px;
+            padding: 14px;
             position: relative;
             z-index: 10;
         }
 
-        /* Barra de control superior */
         .top-controls {
             display: flex;
             flex-wrap: wrap;
             justify-content: space-between;
             align-items: center;
             gap: 10px;
-            background: rgba(15, 23, 42, 0.75);
+            background: rgba(15, 23, 42, 0.8);
             backdrop-filter: blur(8px);
             padding: 10px 14px;
             border-radius: 12px;
             border: 1px solid var(--border-color);
-            margin-bottom: 16px;
+            margin-bottom: 14px;
             font-size: 0.85rem;
         }
-        .astro-info {
+        .astro-info, .top-actions {
             display: flex;
             flex-wrap: wrap;
-            gap: 14px;
+            gap: 8px;
             align-items: center;
         }
-        .astro-badge {
+        .badge-pill {
             background: rgba(255, 255, 255, 0.08);
             padding: 5px 10px;
             border-radius: 20px;
             border: 1px solid var(--border-color);
-            display: flex;
-            align-items: center;
-            gap: 6px;
+            font-size: 0.82rem;
         }
-        .sim-controls {
-            display: flex;
-            align-items: center;
-            gap: 8px;
+        .btn-icon {
+            background: rgba(255, 255, 255, 0.09);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            padding: 6px 11px;
+            border-radius: 9px;
+            cursor: pointer;
+            font-size: 0.84rem;
+            font-weight: 700;
+            position: relative;
         }
-        select {
+        .btn-icon:hover {
+            border-color: var(--accent-primary);
+        }
+        .notif-count {
+            background: var(--danger);
+            color: #fff;
+            border-radius: 999px;
+            padding: 1px 6px;
+            font-size: 0.72rem;
+            margin-left: 4px;
+        }
+        select, input, textarea {
             background: #0f172a;
             color: #f8fafc;
-            border: 1px solid var(--accent-primary);
-            padding: 5px 8px;
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            padding: 8px 10px;
             border-radius: 8px;
-            font-size: 0.85rem;
+            font-size: 0.88rem;
             outline: none;
+            width: 100%;
+        }
+        select { width: auto; }
+        input:focus, textarea:focus, select:focus {
+            border-color: var(--accent-primary);
         }
 
-        /* Cabecera Principal */
         header.brand-header {
             background: var(--bg-card);
             border: 2px solid var(--border-color);
             border-radius: 16px;
-            padding: 20px;
+            padding: 18px;
             text-align: center;
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-            margin-bottom: 18px;
-            position: relative;
-            overflow: hidden;
+            margin-bottom: 16px;
         }
         .brand-top-row {
             display: flex;
@@ -199,7 +216,7 @@
             align-items: center;
             border-bottom: 1px solid var(--border-color);
             padding-bottom: 12px;
-            margin-bottom: 14px;
+            margin-bottom: 12px;
             flex-wrap: wrap;
             gap: 10px;
         }
@@ -210,39 +227,51 @@
             background: var(--silver-gradient);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
-            text-shadow: 0 2px 10px rgba(255, 255, 255, 0.15);
+            cursor: pointer;
+            user-select: none;
+        }
+        .year-nav {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .btn-nav {
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 5px 10px;
+            cursor: pointer;
+            font-weight: 800;
         }
         .year-badge {
-            font-size: clamp(1.4rem, 3vw, 2rem);
+            font-size: clamp(1.3rem, 3vw, 1.85rem);
             font-weight: 800;
             color: var(--accent-primary);
             background: rgba(255, 255, 255, 0.06);
-            padding: 4px 16px;
+            padding: 3px 14px;
             border-radius: 12px;
             border: 1px solid var(--border-color);
         }
-        .season-banner {
-            margin: 10px auto;
-            max-width: 820px;
-        }
         .season-title {
-            font-size: clamp(1.15rem, 2.8vw, 1.55rem);
+            font-size: clamp(1.1rem, 2.6vw, 1.5rem);
             font-weight: 700;
             color: var(--accent-secondary);
             margin-bottom: 6px;
         }
         .season-desc {
-            font-size: 0.95rem;
+            font-size: 0.94rem;
             color: var(--text-muted);
             line-height: 1.45;
+            max-width: 840px;
+            margin: 0 auto;
         }
 
-       /* Barra de Marketing y Contacto Rápido */
         .action-bar {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
             gap: 12px;
-            margin-bottom: 20px;
+            margin-bottom: 18px;
         }
         .action-card {
             background: var(--bg-card);
@@ -257,7 +286,7 @@
             gap: 8px;
         }
         .action-label {
-            font-size: 0.8rem;
+            font-size: 0.78rem;
             text-transform: uppercase;
             letter-spacing: 1px;
             color: var(--accent-primary);
@@ -273,82 +302,50 @@
             background: rgba(37, 211, 102, 0.15);
             color: #4ade80;
             border: 1px solid rgba(74, 222, 128, 0.4);
-            padding: 6px 10px;
+            padding: 6px 9px;
             border-radius: 8px;
             text-decoration: none;
-            font-size: 0.85rem;
+            font-size: 0.82rem;
             font-weight: 600;
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            transition: all 0.2s;
         }
-        .btn-wa:hover {
-            background: #22c55e;
-            color: #052e16;
-            transform: translateY(-2px);
-        }
-
         .btn-pay {
             background: var(--silver-gradient);
             color: #0f172a;
             border: none;
-            padding: 12px 20px;
+            padding: 11px 16px;
             border-radius: 10px;
-            font-size: 1rem;
+            font-size: 0.96rem;
             font-weight: 800;
             cursor: pointer;
             width: 100%;
-            box-shadow: 0 4px 15px rgba(56, 189, 248, 0.35);
-            transition: transform 0.2s, box-shadow 0.2s;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
         }
-        .btn-pay:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(56, 189, 248, 0.55);
-        }
-
         .btn-catalog {
             background: linear-gradient(135deg, #0284c7, #38bdf8);
             color: #ffffff;
             text-decoration: none;
-            padding: 11px 18px;
+            padding: 10px 14px;
             border-radius: 10px;
             font-weight: 700;
-            font-size: 0.95rem;
+            font-size: 0.92rem;
             width: 100%;
             display: inline-block;
-            transition: transform 0.2s;
         }
-        .btn-catalog:hover {
-            transform: translateY(-2px);
-            filter: brightness(1.1);
-        }
-
         .ig-link {
             color: var(--accent-secondary);
             text-decoration: none;
             font-weight: 600;
-            font-size: 0.95rem;
-            padding: 8px 14px;
+            font-size: 0.92rem;
+            padding: 8px 12px;
             border-radius: 8px;
             background: rgba(255, 255, 255, 0.06);
             border: 1px solid var(--border-color);
             width: 100%;
-            transition: background 0.2s;
         }
-        .ig-link:hover {
-            background: rgba(255, 255, 255, 0.14);
-          }
 
-      /* Cuadrícula de 12 Meses */
-        .calendar-grid {
+.calendar-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-            gap: 16px;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 14px;
         }
         .month-card {
             background: var(--bg-card);
@@ -356,11 +353,9 @@
             border-radius: 14px;
             overflow: hidden;
             box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
-            transition: transform 0.25s ease, border-color 0.25s ease;
         }
         .month-card.active-month {
             border: 2px solid var(--accent-primary);
-            box-shadow: 0 0 22px rgba(56, 189, 248, 0.3);
         }
         .month-header {
             background: var(--bg-card-header);
@@ -369,8 +364,7 @@
             justify-content: space-between;
             align-items: center;
             font-weight: 800;
-            font-size: 1rem;
-            letter-spacing: 0.8px;
+            font-size: 0.98rem;
             color: #ffffff;
             border-bottom: 1px solid var(--border-color);
         }
@@ -379,21 +373,18 @@
             background: rgba(0, 0, 0, 0.3);
             padding: 2px 8px;
             border-radius: 10px;
-            font-weight: 600;
         }
         .weekdays {
             display: grid;
             grid-template-columns: repeat(7, 1fr);
             text-align: center;
-            font-size: 0.78rem;
+            font-size: 0.76rem;
             font-weight: 700;
-            padding: 8px 6px 4px;
+            padding: 7px 6px 4px;
             color: var(--accent-primary);
             border-bottom: 1px solid rgba(255, 255, 255, 0.08);
         }
-        .weekdays span:last-child {
-            color: var(--sunday-color);
-        }
+        .weekdays span:last-child { color: var(--sunday-color); }
         .days-grid {
             display: grid;
             grid-template-columns: repeat(7, 1fr);
@@ -407,250 +398,337 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            font-size: 0.88rem;
+            font-size: 0.86rem;
             border-radius: 8px;
-            position: relative;
-            cursor: default;
+            cursor: pointer;
             user-select: none;
         }
-        .day-cell.sunday {
-            color: var(--sunday-color);
-            font-weight: 700;
-        }
+        .day-cell.empty { cursor: default; }
+        .day-cell.sunday { color: var(--sunday-color); font-weight: 700; }
         .day-cell.holiday {
             background: var(--holiday-bg);
             border: 1px solid var(--accent-primary);
             font-weight: 700;
-            cursor: pointer;
         }
         .day-cell.today {
             background: var(--accent-primary);
             color: #061024;
             font-weight: 900;
-            box-shadow: 0 0 10px var(--accent-primary);
+        }
+        .day-cell.has-personal::after {
+            content: "•";
+            color: var(--warning);
+            font-size: 0.8rem;
+            line-height: 0.6;
         }
         .holiday-dot {
             width: 4px;
             height: 4px;
             background: var(--accent-secondary);
             border-radius: 50%;
-            margin-top: 2px;
+            margin-top: 1px;
         }
 
-        /* Panel de Efemérides del Mes */
         .efemerides-box {
-            margin-top: 20px;
+            margin-top: 18px;
             background: var(--bg-card);
             border: 1px solid var(--border-color);
             border-radius: 14px;
-            padding: 16px;
-        }
-        .efemerides-box h3 {
-            color: var(--accent-primary);
-            margin-bottom: 10px;
-            font-size: 1.05rem;
-            display: flex;
-            align-items: center;
-            gap: 8px;
+            padding: 15px;
         }
         .efemerides-list {
             display: flex;
             flex-wrap: wrap;
             gap: 8px;
+            margin-top: 10px;
         }
         .efemeride-pill {
             background: rgba(255, 255, 255, 0.06);
             border: 1px solid var(--border-color);
             padding: 6px 12px;
             border-radius: 20px;
-            font-size: 0.85rem;
+            font-size: 0.84rem;
         }
 
-       /* Footer */
-        footer {
-            margin-top: 24px;
-            padding: 16px;
-            text-align: center;
-            font-size: 0.85rem;
-            color: var(--text-muted);
-            border-top: 1px solid var(--border-color);
-        }
-
-        /* Modal Pago Móvil */
         .modal-overlay {
             position: fixed;
             inset: 0;
-            background: rgba(2, 6, 23, 0.85);
+            background: rgba(2, 6, 23, 0.88);
             backdrop-filter: blur(6px);
             display: none;
             justify-content: center;
             align-items: center;
-            z-index: 100;
-            padding: 16px;
+            z-index: 120;
+            padding: 12px;
+            overflow-y: auto;
         }
-        .modal-overlay.open {
-            display: flex;
-        }
+        .modal-overlay.open { display: flex; }
         .modal-card {
             background: #0f172a;
             border: 2px solid var(--accent-primary);
             border-radius: 16px;
-            max-width: 420px;
+            max-width: 980px;
             width: 100%;
-            padding: 22px;
-            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.7);
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 20px;
             position: relative;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
         }
+        .modal-card.narrow { max-width: 460px; }
         .modal-close {
-            position: absolute;
-            top: 14px;
-            right: 16px;
-            background: none;
-            border: none;
-            color: #94a3b8;
-            font-size: 1.5rem;
-            cursor: pointer;
-        }
-        .pm-data-box {
+            position: sticky;
+            top: 0;
+            float: right;
             background: #1e293b;
-            border: 1px solid #334155;
-            border-radius: 10px;
-            padding: 14px;
-            margin: 14px 0;
-            font-size: 0.95rem;
-            line-height: 1.7;
-        }
-        .pm-row {
-            display: flex;
-            justify-content: space-between;
-            border-bottom: 1px dashed rgba(255, 255, 255, 0.1);
-            padding: 4px 0;
-        }
-        .pm-row:last-child { border-bottom: none; }
-        .btn-copy {
-            background: #22c55e;
-            color: #052e16;
-            border: none;
-            padding: 12px;
-            width: 100%;
-            border-radius: 10px;
-            font-weight: 800;
-            font-size: 1rem;
+            border: 1px solid #475569;
+            color: #f8fafc;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            font-size: 1.2rem;
             cursor: pointer;
-            transition: background 0.2s;
-        }
-        .btn-copy:hover {
-            background: #4ade80;
+            z-index: 5;
         }
 
-        /* Toast de notificación */
+        .tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin: 14px 0;
+            border-bottom: 1px solid #334155;
+            padding-bottom: 10px;
+        }
+        .tab-btn {
+            background: #1e293b;
+            color: #cbd5e1;
+            border: 1px solid #334155;
+            padding: 7px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 0.84rem;
+        }
+        .tab-btn.active {
+            background: var(--accent-primary);
+            color: #061024;
+            border-color: var(--accent-primary);
+        }
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .form-group label {
+            display: block;
+            font-size: 0.78rem;
+            color: #94a3b8;
+            margin-bottom: 4px;
+            font-weight: 600;
+        }
+
+        .btn-primary {
+            background: var(--accent-primary);
+            color: #061024;
+            border: none;
+            padding: 9px 14px;
+            border-radius: 8px;
+            font-weight: 800;
+            cursor: pointer;
+            font-size: 0.88rem;
+        }
+        .btn-success {
+            background: var(--success);
+            color: #052e16;
+            border: none;
+            padding: 7px 12px;
+            border-radius: 8px;
+            font-weight: 800;
+            cursor: pointer;
+            font-size: 0.82rem;
+        }
+        .btn-danger {
+            background: var(--danger);
+            color: #ffffff;
+            border: none;
+            padding: 7px 12px;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+            font-size: 0.82rem;
+        }
+
+        .cobranza-card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 14px;
+            margin-bottom: 12px;
+        }
+        .cobranza-header {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 8px;
+            background: #0f172a;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            font-size: 0.86rem;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 800;
+        }
+        .status-pendiente { background: rgba(234, 179, 8, 0.2); color: #fde047; }
+        .status-cancelada { background: rgba(34, 197, 94, 0.2); color: #4ade80; }
+
+        .abono-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.84rem;
+            margin-top: 6px;
+        }
+        .abono-table th, .abono-table td {
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 6px;
+            text-align: left;
+        }
+
+        .chat-box {
+            background: #090d16;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 12px;
+            max-height: 280px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .chat-msg {
+            background: #1e293b;
+            padding: 8px 12px;
+            border-radius: 10px;
+            font-size: 0.86rem;
+            max-width: 85%;
+        }
+        .chat-msg.admin {
+            align-self: flex-end;
+            background: #0c4a6e;
+            border: 1px solid #38bdf8;
+        }
+
         .toast {
             position: fixed;
-            bottom: 24px;
+            bottom: 22px;
             left: 50%;
             transform: translateX(-50%) translateY(100px);
-            background: #38bdf8;
+            background: var(--accent-primary);
             color: #061024;
-            padding: 10px 22px;
+            padding: 10px 20px;
             border-radius: 30px;
             font-weight: 800;
-            font-size: 0.9rem;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
-            transition: transform 0.35s ease;
-            z-index: 200;
+            font-size: 0.88rem;
+            z-index: 250;
+            transition: transform 0.3s ease;
             text-align: center;
         }
-        .toast.show {
-            transform: translateX(-50%) translateY(0);
+        .toast.show { transform: translateX(-50%) translateY(0); }
+
+        footer {
+            margin-top: 22px;
+            padding: 14px;
+            text-align: center;
+            font-size: 0.84rem;
+            color: var(--text-muted);
+            border-top: 1px solid var(--border-color);
         }
     </style>
 </head>
-  <body>
-
+<body>
     <canvas id="snowCanvas"></canvas>
-
-    <!-- Luces navideñas superiores -->
     <div class="christmas-lights" id="lightsBar"></div>
 
     <div class="container">
-        <!-- Barra superior: Astronomía y Simulador de Temporada -->
         <div class="top-controls">
             <div class="astro-info">
-                <div class="astro-badge" id="moonBadge">🌙 Cargando fase lunar...</div>
-                <div class="astro-badge" id="seasonAstroBadge">🌍 Cargando estación...</div>
+                <span class="badge-pill" id="moonBadge">🌙 Luna...</span>
+                <span class="badge-pill" id="seasonAstroBadge">🌍 Estación...</span>
+                <span class="badge-pill" id="bcvBadge">💵 BCV: Cargando...</span>
+                <span class="badge-pill" id="syncBadge">💾 Local</span>
             </div>
-            <div class="sim-controls">
-                <label for="simMonth">Vista previa:</label>
-                <select id="simMonth">
-                    <option value="auto">Fecha Actual (Auto)</option>
-                    <option value="11">Diciembre (Navidad Azul/Plata)</option>
-                    <option value="0">Enero (Año Nuevo / Rebajas)</option>
-                    <option value="1">Febrero (Amor y Carnaval)</option>
-                    <option value="2">Marzo (Primavera)</option>
-                    <option value="3">Abril (Semana Santa)</option>
-                    <option value="4">Mayo (Mes de las Madres)</option>
-                    <option value="5">Junio (Mes de los Padres)</option>
-                    <option value="6">Julio (Vacaciones)</option>
-                    <option value="7">Agosto (Temporada Escolar)</option>
-                    <option value="8">Septiembre (Regreso a Clases)</option>
-                    <option value="9">Octubre (Otoño / Ofertas)</option>
-                    <option value="10">Noviembre (Black Friday)</option>
+            <div class="top-actions">
+                <button type="button" class="btn-icon" id="openNotifBtn">
+                    🔔 Avisos <span class="notif-count" id="notifCount">0</span>
+                </button>
+                <button type="button" class="btn-icon" id="openAgendaBtn">⏰ Mi Agenda</button>
+                <button type="button" class="btn-icon" id="openClientPortalBtn">💬 Mi Cuenta / Chat</button>
+                <select id="simMonth" aria-label="Vista previa de mes">
+                    <option value="auto">Mes Actual (Auto)</option>
+                    <option value="11">Diciembre (Navidad)</option>
+                    <option value="0">Enero</option>
+                    <option value="1">Febrero</option>
+                    <option value="2">Marzo</option>
+                    <option value="3">Abril</option>
+                    <option value="4">Mayo</option>
+                    <option value="5">Junio</option>
+                    <option value="6">Julio</option>
+                    <option value="7">Agosto</option>
+                    <option value="8">Septiembre</option>
+                    <option value="9">Octubre</option>
+                    <option value="10">Noviembre</option>
                 </select>
             </div>
         </div>
 
-        <!-- Cabecera de Marca -->
         <header class="brand-header">
             <div class="brand-top-row">
-                <div class="brand-title">TIENDA AL BRIHI</div>
-                <div class="year-badge" id="displayYear">2027</div>
+                <div class="brand-title" id="brandSecretTrigger" title="Tienda Al Brihi">TIENDA AL BRIHI</div>
+                <div class="year-nav">
+                    <button type="button" class="btn-nav" id="prevYearBtn" title="Año anterior">◀ Año</button>
+                    <div class="year-badge" id="displayYear">2027</div>
+                    <button type="button" class="btn-nav" id="nextYearBtn" title="Año siguiente">Año ▶</button>
+                </div>
             </div>
-            <div class="season-banner">
-                <div class="season-title" id="seasonHeadline">✨ ¡Feliz Navidad y Próspero Año Nuevo! ✨</div>
-                <p class="season-desc" id="seasonMessage">
-                    Agradecemos profundamente tu confianza y preferencia durante este año. Que esta Navidad llene tu hogar de paz, alegría y unión familiar, y que el nuevo año venga cargado de salud, éxitos y bendiciones. ¡Seguimos a tu servicio!
-                </p>
-            </div>
+            <div class="season-title" id="seasonHeadline">❄️✨ ¡Feliz Navidad y Próspero Año Nuevo! ✨❄️</div>
+            <p class="season-desc" id="seasonMessage"></p>
         </header>
 
-        <!-- Barra de Marketing, Pagos y Contacto -->
         <section class="action-bar">
             <div class="action-card">
                 <span class="action-label">📲 WhatsApp Directo</span>
                 <div class="phone-list">
-                    <a href="https://wa.me/584145501289?text=Hola%20Tienda%20Al%20Brihi,%20vengo%20desde%20su%20calendario%20digital" target="_blank" rel="noopener noreferrer" class="btn-wa">0414-5501289</a>
+                    <a href="https://wa.me/584145501269?text=Hola%20Tienda%20Al%20Brihi,%20vengo%20desde%20su%20calendario%20digital" target="_blank" rel="noopener noreferrer" class="btn-wa">0414-5501269</a>
                     <a href="https://wa.me/584245702230?text=Hola%20Tienda%20Al%20Brihi,%20vengo%20desde%20su%20calendario%20digital" target="_blank" rel="noopener noreferrer" class="btn-wa">0424-5702230</a>
                     <a href="https://wa.me/584145834403?text=Hola%20Tienda%20Al%20Brihi,%20vengo%20desde%20su%20calendario%20digital" target="_blank" rel="noopener noreferrer" class="btn-wa">0414-5834403</a>
                 </div>
             </div>
-
             <div class="action-card">
-                <span class="action-label">💳 Pago Rápido</span>
-                <button type="button" class="btn-pay" id="openPayModal">
-                    <span>💠 Pagar a Al Brihi</span>
-                </button>
+                <span class="action-label">💳 Pago Rápido y Captures</span>
+                <button type="button" class="btn-pay" id="openPayModal">💠 Pagar a Al Brihi</button>
             </div>
-
             <div class="action-card">
                 <span class="action-label">🛍️ Productos y Ofertas</span>
-                <a href="https://brihi.my.canva.site/" target="_blank" rel="noopener noreferrer" class="btn-catalog">
-                    Ver Catálogo Digital ↗
-                </a>
+                <a href="https://brihi.my.canva.site/" target="_blank" rel="noopener noreferrer" class="btn-catalog">Ver Catálogo Digital ↗</a>
             </div>
-
             <div class="action-card">
                 <span class="action-label">📸 Comunidad</span>
-                <a href="https://instagram.com/tiendaalbrihioficial" target="_blank" rel="noopener noreferrer" class="ig-link">
-                    @tiendaalbrihioficial
-                </a>
+                <a href="https://instagram.com/tiendaalbrihioficial" target="_blank" rel="noopener noreferrer" class="ig-link">@tiendaalbrihioficial</a>
             </div>
         </section>
-      <!-- Cuadrícula Anual de Calendario -->
+
         <main class="calendar-grid" id="calendarGrid"></main>
 
-        <!-- Efemérides y Fechas Comerciales Destacadas -->
         <section class="efemerides-box">
-            <h3 id="efemeridesTitle">📅 Efemérides y Temporadas del Mes</h3>
+            <h3 id="efemeridesTitle">📅 Efemérides del Mes</h3>
             <div class="efemerides-list" id="efemeridesList"></div>
         </section>
 
@@ -659,260 +737,499 @@
         </footer>
     </div>
 
-    <!-- Modal de Pago Móvil -->
+    <!-- MODAL 1: PAGAR A AL BRIHI + SUBIR CAPTURE OCR -->
     <div class="modal-overlay" id="payModal">
-        <div class="modal-card">
-            <button type="button" class="modal-close" id="closePayModal" aria-label="Cerrar">&times;</button>
-            <h2 style="color: var(--accent-primary); font-size: 1.3rem;">💠 Pago Móvil - Tienda Al Brihi</h2>
-            <p style="font-size: 0.85rem; color: #94a3b8; margin-top: 4px;">
-                Copia los datos directamente para realizar tu transferencia rápida desde tu banco:
-            </p>
-            <div class="pm-data-box" id="pmDataBox"></div>
-            <button type="button" class="btn-copy" id="copyPmBtn">📋 Copiar Datos de Pago Móvil</button>
+        <div class="modal-card narrow">
+            <button type="button" class="modal-close" data-close="payModal">&times;</button>
+            <h2 style="color: var(--accent-primary); font-size: 1.25rem;">💠 Pagar a Al Brihi</h2>
+            <div id="pmDataBox" style="background:#1e293b;padding:12px;border-radius:10px;margin:12px 0;font-size:0.9rem;line-height:1.65;"></div>
+            <button type="button" class="btn-success" style="width:100%;padding:10px;" id="copyPmBtn">📋 Copiar Datos de Pago Móvil</button>
+
+            <hr style="border-color:#334155;margin:16px 0;">
+            <h3 style="font-size:1.02rem;color:var(--accent-secondary);margin-bottom:8px;">📸 Reportar Capture con Lectura OCR</h3>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Nombre y Apellido</label>
+                    <input type="text" id="ocrNombre" placeholder="Ej: María Pérez">
+                </div>
+                <div class="form-group">
+                    <label>Teléfono del Cliente</label>
+                    <input type="tel" id="ocrTelefono" placeholder="04140000000">
+                </div>
+            </div>
+            <div class="form-group" style="margin-bottom:10px;">
+                <label>Seleccionar Capture de Pago</label>
+                <input type="file" id="ocrFileInput" accept="image/*">
+            </div>
+            <button type="button" class="btn-primary" style="width:100%;margin-bottom:10px;" id="runOcrBtn">🔍 Leer Capture con OCR</button>
+
+            <div id="ocrPreviewArea" style="display:none;background:#1e293b;padding:12px;border-radius:10px;border:1px solid #38bdf8;">
+                <div style="font-size:0.8rem;color:#94a3b8;margin-bottom:8px;" id="ocrRawSnippet"></div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Fecha Detectada</label>
+                        <input type="text" id="ocrFechaDetectada" placeholder="DD/MM/AAAA">
+                    </div>
+                    <div class="form-group">
+                        <label>Monto (Bs o $)</label>
+                        <input type="number" step="0.01" id="ocrMontoDetectado" placeholder="0.00">
+                    </div>
+                    <div class="form-group">
+                        <label>Moneda del Capture</label>
+                        <select id="ocrMoneda" style="width:100%;">
+                            <option value="VES">Bolívares (Bs)</option>
+                            <option value="USD">Dólares ($)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Últimos 6 de Referencia</label>
+                        <input type="text" maxlength="6" id="ocrRef6" placeholder="123456">
+                    </div>
+                </div>
+                <button type="button" class="btn-success" style="width:100%;" id="submitCaptureToAdminBtn">🚀 Enviar Capture a Revisión Admin</button>
+            </div>
         </div>
     </div>
 
-    <!-- Notificación Flotante -->
+    <!-- MODAL 2: NOTIFICACIONES -->
+    <div class="modal-overlay" id="notifModal">
+        <div class="modal-card narrow">
+            <button type="button" class="modal-close" data-close="notifModal">&times;</button>
+            <h2 style="color:var(--accent-primary);">🔔 Avisos, Ofertas y Recordatorios</h2>
+            <div id="notifListContainer" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: AGENDA PERSONAL -->
+    <div class="modal-overlay" id="agendaModal">
+        <div class="modal-card">
+            <button type="button" class="modal-close" data-close="agendaModal">&times;</button>
+            <h2 style="color:var(--accent-primary);">⏰ Mi Agenda Personal</h2>
+            <p style="font-size:0.85rem;color:#94a3b8;margin:4px 0 12px;" id="agendaSelectedDateLabel">Selecciona una fecha o registra tus recordatorios.</p>
+
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Tipo</label>
+                    <select id="agendaTipo" style="width:100%;">
+                        <option value="Alarma">⏰ Alarma</option>
+                        <option value="Nota">📝 Nota</option>
+                        <option value="Medicamento">💊 Control de Medicamentos</option>
+                        <option value="Período">🌸 Control de Período</option>
+                        <option value="Cita">📅 Cita</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Fecha</label>
+                    <input type="date" id="agendaFecha">
+                </div>
+                <div class="form-group">
+                    <label>Hora (para alarma/cita)</label>
+                    <input type="time" id="agendaHora">
+                </div>
+                <div class="form-group">
+                    <label>Detalle / Dosis / Observación</label>
+                    <input type="text" id="agendaTexto" placeholder="Ej: Tomar pastilla / Cita médica">
+                </div>
+            </div>
+            <button type="button" class="btn-primary" id="saveAgendaBtn">➕ Guardar en Mi Agenda</button>
+            <div id="agendaItemsList" style="margin-top:14px;display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+    </div>
+
+    <!-- MODAL 4: PORTAL DE CLIENTE -->
+    <div class="modal-overlay" id="clientModal">
+        <div class="modal-card">
+            <button type="button" class="modal-close" data-close="clientModal">&times;</button>
+            <h2 style="color:var(--accent-primary);">💬 Mi Cuenta y Sala Privada con Al Brihi</h2>
+            <p style="font-size:0.84rem;color:#94a3b8;margin:4px 0 12px;">
+                Tu sala privada es exclusiva entre tú y Tienda Al Brihi; otros clientes no ven tus mensajes.
+            </p>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Tu Nombre y Apellido</label>
+                    <input type="text" id="clientNameInput" placeholder="Ej: Carlos Gómez">
+                </div>
+                <div class="form-group">
+                    <label>Tu Número de Teléfono (Clave de sala)</label>
+                    <input type="tel" id="clientPhoneInput" placeholder="Ej: 04145551122">
+                </div>
+                <div class="form-group" style="display:flex;align-items:flex-end;">
+                    <button type="button" class="btn-primary" style="width:100%;" id="enterClientRoomBtn">🔓 Entrar / Registrarme</button>
+                </div>
+            </div>
+
+            <div id="clientWorkspace" style="display:none;margin-top:12px;">
+                <div class="tabs">
+                    <button type="button" class="tab-btn active" data-ctab="c-chat">💬 Chat Privado (Pedidos / Garantía / Quejas)</button>
+                    <button type="button" class="tab-btn" data-ctab="c-estado">💳 Mi Estado de Cuenta</button>
+                </div>
+
+                <div class="tab-panel active" id="c-chat">
+                    <div class="form-group" style="margin-bottom:8px;">
+                        <label>Asunto</label>
+                        <select id="chatAsunto" style="width:100%;">
+                            <option value="Pedido">🛒 Hacer Pedido</option>
+                            <option value="Garantía">🛡️ Solicitud de Garantía</option>
+                            <option value="Queja">⚠️ Queja o Reclamo</option>
+                            <option value="Consulta">💬 Consulta General</option>
+                        </select>
+                    </div>
+                    <div class="chat-box" id="clientChatBox"></div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <input type="text" id="clientChatInput" placeholder="Escribe tu mensaje privado a Al Brihi..." style="flex:1;min-width:180px;">
+                        <button type="button" class="btn-icon" id="clientReactBtn">👍 Reaccionar</button>
+                        <button type="button" class="btn-success" id="clientSendChatBtn">Enviar</button>
+                    </div>
+                </div>
+
+                <div class="tab-panel" id="c-estado">
+                    <div id="clientAccountSummary"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 5: LOGIN ADMIN -->
+    <div class="modal-overlay" id="adminAuthModal">
+        <div class="modal-card narrow">
+            <button type="button" class="modal-close" data-close="adminAuthModal">&times;</button>
+            <h2 style="color:var(--accent-primary);">🔐 Acceso Administrativo</h2>
+            <p style="font-size:0.85rem;color:#94a3b8;margin:8px 0;">Ingresa la contraseña de administración:</p>
+            <input type="password" id="adminPassInput" placeholder="Contraseña" style="margin-bottom:12px;">
+            <button type="button" class="btn-primary" style="width:100%;" id="verifyAdminPassBtn">Entrar al Panel</button>
+        </div>
+    </div>
+
+    <!-- MODAL 6: PANEL ADMINISTRATIVO -->
+    <div class="modal-overlay" id="adminPanelModal">
+        <div class="modal-card">
+            <button type="button" class="modal-close" data-close="adminPanelModal">&times;</button>
+            <h2 style="color:var(--accent-primary);">⚙️ Panel Administrativo — Tienda Al Brihi</h2>
+
+            <div class="tabs">
+                <button type="button" class="tab-btn active" data-atab="a-cobranza">📋 Cobranza</button>
+                <button type="button" class="tab-btn" data-atab="a-ocr">📸 Captures OCR (<span id="pendingOcrCount">0</span>)</button>
+                <button type="button" class="tab-btn" data-atab="a-notif">🔔 Avisos y Campana</button>
+                <button type="button" class="tab-btn" data-atab="a-chats">💬 Chats Privados</button>
+                <button type="button" class="tab-btn" data-atab="a-config">💵 Tasa BCV / Pago Móvil / Firebase</button>
+            </div>
+
+            <div class="tab-panel active" id="a-cobranza">
+                <h3 style="font-size:1rem;margin-bottom:8px;color:var(--accent-secondary);">Nueva Tarjeta de Cobranza (Cabecera)</h3>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Nombre y Apellido</label>
+                        <input type="text" id="cobNombre" placeholder="Nombre y apellido">
+                    </div>
+                    <div class="form-group">
+                        <label>Número de Teléfono</label>
+                        <input type="tel" id="cobTelefono" placeholder="04140000000">
+                    </div>
+                    <div class="form-group">
+                        <label>Ubicación</label>
+                        <input type="text" id="cobUbicacion" placeholder="Sector / Dirección">
+                    </div>
+                    <div class="form-group">
+                        <label>Día de Cobro</label>
+                        <input type="text" id="cobDiaCobro" placeholder="Ej: Viernes / Quincenal">
+                    </div>
+                    <div class="form-group">
+                        <label>Fecha de Entrega</label>
+                        <input type="date" id="cobFechaEntrega">
+                    </div>
+                    <div class="form-group">
+                        <label>Artículos</label>
+                        <input type="text" id="cobArticulos" placeholder="Artículos entregados">
+                    </div>
+                    <div class="form-group">
+                        <label>Precio Total ($)</label>
+                        <input type="number" step="0.01" id="cobPrecioUsd" placeholder="0.00">
+                    </div>
+                </div>
+                <button type="button" class="btn-primary" style="margin-bottom:14px;" id="createCobranzaBtn">➕ Crear Tarjeta de Cobranza</button>
+                <div id="adminCobranzaList"></div>
+            </div>
+
+            <div class="tab-panel" id="a-ocr">
+                <h3 style="font-size:1rem;margin-bottom:8px;color:var(--accent-secondary);">Captures Enviados por Clientes</h3>
+                <div id="adminOcrList"></div>
+            </div>
+
+            <div class="tab-panel" id="a-notif">
+                <h3 style="font-size:1rem;margin-bottom:8px;color:var(--accent-secondary);">Publicar Notificación en Campana 🔔</h3>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Categoría</label>
+                        <select id="notifCategoria" style="width:100%;">
+                            <option value="Oferta">🏷️ Oferta</option>
+                            <option value="Cobro Día">📅 Cobro del Día</option>
+                            <option value="Cobro Quincena">🗓️ Cobro Quincena</option>
+                            <option value="Cobro P2P">🔄 Cobro P2P</option>
+                            <option value="Cobro General">💳 Cobro General</option>
+                            <option value="Publicidad">📣 Publicidad / Anuncio</option>
+                            <option value="Recordatorio / Alarma">⏰ Recordatorio / Alarma</option>
+                            <option value="Felicitación / Agradecimiento">🎉 Felicitación / Agradecimiento</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Título</label>
+                        <input type="text" id="notifTitulo" placeholder="Título del aviso">
+                    </div>
+                </div>
+                <div class="form-group" style="margin-bottom:10px;">
+                    <label>Mensaje</label>
+                    <textarea id="notifMensaje" rows="2" placeholder="Escribe el anuncio, oferta o recordatorio..."></textarea>
+                </div>
+                <button type="button" class="btn-primary" style="margin-bottom:12px;" id="addNotifBtn">🔔 Publicar Aviso</button>
+                <div id="adminNotifList"></div>
+            </div>
+
+            <div class="tab-panel" id="a-chats">
+                <h3 style="font-size:1rem;margin-bottom:8px;color:var(--accent-secondary);">Salas Privadas de Clientes</h3>
+                <div class="form-group" style="margin-bottom:10px;">
+                    <label>Seleccionar Cliente</label>
+                    <select id="adminChatClientSelect" style="width:100%;"></select>
+                </div>
+                <div class="chat-box" id="adminChatBox"></div>
+                <div style="display:flex;gap:8px;">
+                    <input type="text" id="adminReplyInput" placeholder="Responder en privado al cliente...">
+                    <button type="button" class="btn-success" id="adminSendReplyBtn">Responder</button>
+                </div>
+            </div>
+
+            <div class="tab-panel" id="a-config">
+                <h3 style="font-size:1rem;margin-bottom:8px;color:var(--accent-secondary);">Tasa BCV (Banco Central de Venezuela)</h3>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Tasa Activa (Bs por $)</label>
+                        <input type="number" step="0.01" id="cfgBcvRate">
+                    </div>
+                    <div class="form-group" style="display:flex;align-items:flex-end;gap:6px;">
+                        <button type="button" class="btn-primary" id="fetchBcvNowBtn">🔄 Consultar API BCV</button>
+                        <button type="button" class="btn-success" id="saveBcvManualBtn">Guardar Tasa</button>
+                    </div>
+                </div>
+
+                <hr style="border-color:#334155;margin:14px 0;">
+                <h3 style="font-size:1rem;margin-bottom:8px;color:var(--accent-secondary);">Datos de Pago Móvil</h3>
+                <div class="form-grid">
+                    <div class="form-group"><label>Banco</label><input type="text" id="cfgPmBanco"></div>
+                    <div class="form-group"><label>Teléfono</label><input type="text" id="cfgPmTel"></div>
+                    <div class="form-group"><label>Cédula</label><input type="text" id="cfgPmCedula"></div>
+                    <div class="form-group"><label>Titular</label><input type="text" id="cfgPmTitular"></div>
+                </div>
+                <button type="button" class="btn-primary" style="margin-bottom:14px;" id="savePmBtn">💾 Guardar Pago Móvil</button>
+
+                <hr style="border-color:#334155;margin:14px 0;">
+                <h3 style="font-size:1rem;margin-bottom:8px;color:var(--accent-secondary);">Conexión Firebase (Realtime Database)</h3>
+                <div class="form-grid">
+                    <div class="form-group"><label>apiKey</label><input type="text" id="fbApiKey"></div>
+                    <div class="form-group"><label>databaseURL</label><input type="text" id="fbDbUrl"></div>
+                    <div class="form-group"><label>projectId</label><input type="text" id="fbProjectId"></div>
+                    <div class="form-group"><label>appId</label><input type="text" id="fbAppId"></div>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
+                    <button type="button" class="btn-success" id="connectFirebaseBtn">☁️ Conectar y Sincronizar Firebase</button>
+                    <button type="button" class="btn-icon" id="exportJsonBtn">⬇️ Exportar Respaldo JSON</button>
+                    <label class="btn-icon" style="cursor:pointer;">
+                        ⬆️ Importar JSON <input type="file" id="importJsonInput" accept="application/json" style="display:none;">
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="toast" id="toast"></div>
 
     <script>
-        // ==========================================
-        // 1. CONFIGURACIÓN DE DATOS DE LA TIENDA
-        // ==========================================
-        const CONFIGURACION_TIENDA = {
+        const ADMIN_PASS = "admin2026";
+        const STORAGE_KEY = "al_brihi_cal_v2_data";
+
+        function cloneData(obj) {
+            if (typeof structuredClone === "function") {
+                return structuredClone(obj);
+            }
+            return JSON.parse(JSON.stringify(obj));
+        }
+
+        const DEFAULT_DATA = {
             pagoMovil: {
                 banco: "Venezuela 0102",
                 telefono: "04145501289",
                 cedula: "25306125",
                 titular: "Tienda Al Brihi"
-            }
+            },
+            bcvRate: 50.0,
+            bcvUpdatedAt: "",
+            firebase: {
+                apiKey: "AIzaSyCxQ5_hsptAtgYPUiTn1rhhne6RZS52yn0",
+                databaseURL: "https://calendario-al-brihi-default-rtdb.firebaseio.com",
+                projectId: "calendario-al-brihi",
+                appId: "1:400026896898:web:e92de97dd83554e155b51b"
+            },
+            cobranzas: [],
+            capturesOcr: [],
+            notificaciones: [
+                {
+                    id: "n-init-1",
+                    categoria: "Felicitación / Agradecimiento",
+                    titulo: "¡Gracias por confiar en Tienda Al Brihi!",
+                    mensaje: "Te deseamos paz, salud y prosperidad. Recuerda que puedes reportar tus pagos desde 'Pagar a Al Brihi' o escribirnos en tu sala privada.",
+                    fecha: new Date().toLocaleDateString("es-VE")
+                }
+            ],
+            chats: {},
+            agenda: []
         };
 
-        // ==========================================
-        // 2. BASE DE DATOS DE TEMPORADAS Y EFEMÉRIDES
-        // ==========================================
-        const TEMPORADAS_MENSUALES = [
-            {
-                mes: "ENERO",
-                tema: "theme-enero",
-                tag: "Año Nuevo",
-                titulo: "🚀 ¡Bienvenido Enero! Nuevas Metas y Grandes Ofertas",
-                mensaje: "Comienza el año equipando tu hogar con los mejores precios. Aprovecha nuestras promociones de inicio de año con despacho garantizado.",
-                efemerides: [
-                    { dia: 1, nombre: "Año Nuevo" },
-                    { dia: 6, nombre: "Día de Reyes" },
-                    { dia: 14, nombre: "Día de la Divina Pastora (Lara)" },
-                    { dia: 15, nombre: "Día del Maestro" }
-                ]
-            },
-            {
-                mes: "FEBRERO",
-                tema: "theme-febrero",
-                tag: "Amor y Carnaval",
-                titulo: "💖 Mes del Amor, la Amistad y Alegría de Carnaval",
-                mensaje: "Sorprende a esa persona especial con detalles únicos de belleza, hogar y utilidad. ¡Consulta nuestros combos de temporada!",
-                efemerides: [
-                    { dia: 12, nombre: "Día de la Juventud" },
-                    { dia: 14, nombre: "Día del Amor y la Amistad" },
-                    { dia: 20, nombre: "Día de la Federación" }
-                ]
-            },
-            {
-                mes: "MARZO",
-                tema: "theme-primavera",
-                tag: "Mes de la Mujer",
-                titulo: "🌸 Marzo: Celebramos la Fuerza y Elegancia de la Mujer",
-                mensaje: "Renueva tu estilo y tu hogar con nuestra línea de cuidado personal y artículos prácticos diseñados para ti.",
-                efemerides: [
-                    { dia: 8, nombre: "Día Internacional de la Mujer" },
-                    { dia: 19, nombre: "Día de San José" },
-                    { dia: 20, nombre: "Equinoccio de Primavera" }
-                ]
-            },
-            {
-                mes: "ABRIL",
-                tema: "theme-primavera",
-                tag: "Semana Santa",
-                titulo: "🌿 Abril de Encuentro Familiar y Renovación",
-                mensaje: "Todo lo que necesitas para compartir en familia y mantener tu hogar impecable en esta temporada.",
-                efemerides: [
-                    { dia: 19, nombre: "Declaración de la Independencia" },
-                    { dia: 22, nombre: "Día de la Tierra" },
-                    { dia: 23, nombre: "Día del Libro y del Idioma" }
-                ]
-            },
-            {
-                mes: "MAYO",
-                tema: "theme-febrero",
-                tag: "Mes de las Madres",
-                titulo: "💐 ¡Feliz Mes de las Madres! El Regalo Ideal Está Aquí",
-                mensaje: "Consiente a mamá como se merece. Encuentra electrodomésticos, artículos de belleza y detalles inolvidables en nuestro catálogo.",
-                efemerides: [
-                    { dia: 1, nombre: "Día del Trabajador" },
-                    { dia: 10, nombre: "Día de las Madres (2do Domingo)" },
-                    { dia: 15, nombre: "Día Internacional de la Familia" }
-                ]
-            },
-            {
-                mes: "JUNIO",
-                tema: "theme-clases",
-                tag: "Mes de los Padres",
-                titulo: "👔 Junio: Celebrando a Papá y la Llegada del Verano",
-                mensaje: "Herramientas, utilidad y regalos prácticos para papá. Pregunta por nuestras opciones disponibles para entrega inmediata.",
-                efemerides: [
-                    { dia: 21, nombre: "Día del Padre (3er Domingo) / Solsticio" },
-                    { dia: 24, nombre: "Batalla de Carabobo" },
-                    { dia: 27, nombre: "Día del Periodista" }
-                ]
-            },
-            {
-                mes: "JULIO",
-                tema: "theme-verano",
-                tag: "Vacaciones",
-                titulo: "☀️ Julio de Vacaciones y Celebración Patria",
-                mensaje: "Disfruta el verano con soluciones prácticas para el hogar y el descanso familiar. ¡Escríbenos al WhatsApp!",
-                efemerides: [
-                    { dia: 5, nombre: "Día de la Independencia" },
-                    { dia: 19, nombre: "Día del Niño (3er Domingo)" },
-                    { dia: 24, nombre: "Natalicio del Libertador" }
-                ]
-            },
-            {
-                mes: "AGOSTO",
-                tema: "theme-verano",
-                tag: "Pre-Temporada",
-                titulo: "🎒 Agosto: Prepárate con Anticipación para el Nuevo Ciclo",
-                mensaje: "Organiza tu hogar y aprovecha nuestros precios especiales antes del regreso a clases.",
-                efemerides: [
-                    { dia: 3, nombre: "Día de la Bandera" },
-                    { dia: 15, nombre: "Temporada Vacacional" }
-                ]
-            },
-            {
-                mes: "SEPTIEMBRE",
-                tema: "theme-clases",
-                tag: "Regreso a Clases",
-                titulo: "📚 Septiembre: Regreso a Clases con Energía y Organización",
-                mensaje: "Equipa a los tuyos con artículos de utilidad diaria, termos, loncheras y soluciones para el hogar.",
-                efemerides: [
-                    { dia: 8, nombre: "Día de la Virgen del Valle" },
-                    { dia: 14, nombre: "Fundación de Barquisimeto" },
-                    { dia: 22, nombre: "Equinoccio de Otoño" }
-                ]
-            },
-            {
-                mes: "OCTUBRE",
-                tema: "theme-otono",
-                tag: "Temporada Otoño",
-                titulo: "🍂 Octubre: Renovación del Hogar y Grandes Descuentos",
-                mensaje: "Adelanta tus compras de fin de año con la mejor atención personalizada en Tienda Al Brihi.",
-                efemerides: [
-                    { dia: 12, nombre: "Día de la Resistencia Indígena" },
-                    { dia: 31, nombre: "Noche de Brujas / Ofertas Especiales" }
-                ]
-            },
-            {
-              mes: "NOVIEMBRE",
-                tema: "theme-blackfriday",
-                tag: "Black Friday",
-                titulo: "🏷️ Noviembre de Black Friday y Pre-Navidad",
-                mensaje: "¡Los precios más esperados del año llegaron! Asegura tus regalos navideños antes que se agoten.",
-                efemerides: [
-                    { dia: 18, nombre: "Día de la Chinita" },
-                    { dia: 27, nombre: "Viernes Negro (Black Friday)" }
-                ]
-            },
-            {
-                mes: "DICIEMBRE",
-                tema: "theme-navidad",
-                tag: "❄️ Navidad",
-                titulo: "❄️✨ ¡Feliz Navidad y Próspero Año Nuevo! ✨❄️",
-                mensaje: "Agradecemos profundamente tu confianza y preferencia durante este año. Que esta Navidad llene tu hogar de paz, alegría y unión familiar, y que el próximo año venga cargado de salud, éxitos y bendiciones. ¡Seguimos a tu servicio!",
-                efemerides: [
-                    { dia: 8, nombre: "Día de la Inmaculada Concepción" },
-                    { dia: 17, nombre: "Conmemoración del Libertador" },
-                    { dia: 21, nombre: "Solsticio de Invierno / Espíritu de la Navidad" },
-                    { dia: 24, nombre: "Nochebuena" },
-                    { dia: 25, nombre: "Navidad" },
-                    { dia: 31, nombre: "Fin de Año" }
-                ]
+        let appData = loadData();
+        let activeClientPhone = "";
+        let activeClientName = "";
+        let yearOffset = 0;
+        let dbRef = null;
+        let lastOcrFileHash = "";
+
+        function loadData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return cloneData(DEFAULT_DATA);
+                const parsed = JSON.parse(raw);
+                return {
+                    ...cloneData(DEFAULT_DATA),
+                    ...parsed,
+                    pagoMovil: { ...DEFAULT_DATA.pagoMovil, ...(parsed.pagoMovil || {}) },
+                    firebase: { ...DEFAULT_DATA.firebase, ...(parsed.firebase || {}) }
+                };
+            } catch {
+                return cloneData(DEFAULT_DATA);
             }
+        }
+
+        function saveData(pushCloud = true) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+            renderPagoMovil();
+            renderNotificaciones();
+            renderBcvBadge();
+            if (pushCloud && dbRef) {
+                const sharedPayload = {
+                    pagoMovil: appData.pagoMovil,
+                    bcvRate: appData.bcvRate,
+                    bcvUpdatedAt: appData.bcvUpdatedAt,
+                    cobranzas: appData.cobranzas,
+                    capturesOcr: appData.capturesOcr,
+                    notificaciones: appData.notificaciones,
+                    chats: appData.chats
+                };
+                dbRef.set(sharedPayload).catch(() => {});
+            }
+        }
+
+function mostrarToast(msg) {
+            const t = document.getElementById("toast");
+            t.textContent = msg;
+            t.classList.add("show");
+            setTimeout(() => t.classList.remove("show"), 3200);
+        }
+
+        function openModal(id) { document.getElementById(id).classList.add("open"); }
+        function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+        document.querySelectorAll("[data-close]").forEach(btn => {
+            btn.addEventListener("click", () => closeModal(btn.dataset.close));
+        });
+        document.querySelectorAll(".modal-overlay").forEach(ov => {
+            ov.addEventListener("click", e => { if (e.target === ov) ov.classList.remove("open"); });
+        });
+
+        function renderBcvBadge() {
+            const rate = Number(appData.bcvRate || 0).toFixed(2);
+            document.getElementById("bcvBadge").textContent = `💵 BCV: Bs ${rate}`;
+            const input = document.getElementById("cfgBcvRate");
+            if (input && document.activeElement !== input) input.value = rate;
+        }
+
+        async function consultarApiBcv(notificar = false) {
+            try {
+                const res = await fetch("https://ve.dolarapi.com/v1/dolares/oficial", { cache: "no-store" });
+                if (!res.ok) throw new Error("HTTP");
+                const data = await res.json();
+                const promedio = Number(data.promedio || data.venta || data.compra);
+                if (promedio > 0) {
+                    appData.bcvRate = promedio;
+                    appData.bcvUpdatedAt = new Date().toLocaleString("es-VE");
+                    saveData(true);
+                    renderAdminCobranza();
+                    if (notificar) mostrarToast(`✅ Tasa BCV actualizada: Bs ${promedio.toFixed(2)}`);
+                }
+            } catch {
+                renderBcvBadge();
+                if (notificar) mostrarToast("⚠️ Sin conexión a API BCV; usando tasa guardada.");
+            }
+        }
+
+        const TEMPORADAS_MENSUALES = [
+            { mes: "ENERO", tema: "theme-enero", tag: "Año Nuevo", titulo: "🚀 ¡Bienvenido Enero! Nuevas Metas y Grandes Ofertas", mensaje: "Comienza el año equipando tu hogar con los mejores precios y atención directa en Tienda Al Brihi.", efemerides: [{ dia: 1, nombre: "Año Nuevo" }, { dia: 6, nombre: "Día de Reyes" }, { dia: 14, nombre: "Día de la Divina Pastora (Lara)" }, { dia: 15, nombre: "Día del Maestro" }] },
+            { mes: "FEBRERO", tema: "theme-febrero", tag: "Amor y Carnaval", titulo: "💖 Mes del Amor, la Amistad y Alegría de Carnaval", mensaje: "Sorprende a esa persona especial con detalles únicos de belleza, hogar y utilidad.", efemerides: [{ dia: 12, nombre: "Día de la Juventud" }, { dia: 14, nombre: "Día del Amor y la Amistad" }, { dia: 20, nombre: "Día de la Federación" }] },
+            { mes: "MARZO", tema: "theme-primavera", tag: "Mes de la Mujer", titulo: "🌸 Marzo: Celebramos la Fuerza y Elegancia de la Mujer", mensaje: "Renueva tu estilo y tu hogar con nuestra línea de cuidado personal y artículos prácticos.", efemerides: [{ dia: 8, nombre: "Día Internacional de la Mujer" }, { dia: 19, nombre: "Día de San José" }, { dia: 20, nombre: "Equinoccio de Primavera" }] },
+            { mes: "ABRIL", tema: "theme-primavera", tag: "Semana Santa", titulo: "🌿 Abril de Encuentro Familiar y Renovación", mensaje: "Todo lo que necesitas para compartir en familia y mantener tu hogar impecable.", efemerides: [{ dia: 19, nombre: "Declaración de la Independencia" }, { dia: 22, nombre: "Día de la Tierra" }, { dia: 23, nombre: "Día del Libro y del Idioma" }] },
+            { mes: "MAYO", tema: "theme-febrero", tag: "Mes de las Madres", titulo: "💐 ¡Feliz Mes de las Madres! El Regalo Ideal Está Aquí", mensaje: "Consiente a mamá como se merece con artículos prácticos y de excelente calidad.", efemerides: [{ dia: 1, nombre: "Día del Trabajador" }, { dia: 10, nombre: "Día de las Madres (2do Domingo)" }, { dia: 15, nombre: "Día Internacional de la Familia" }] },
+            { mes: "JUNIO", tema: "theme-clases", tag: "Mes de los Padres", titulo: "👔 Junio: Celebrando a Papá y la Llegada del Verano", mensaje: "Opciones prácticas y útiles para papá con atención personalizada.", efemerides: [{ dia: 21, nombre: "Día del Padre (3er Domingo) / Solsticio" }, { dia: 24, nombre: "Batalla de Carabobo" }, { dia: 27, nombre: "Día del Periodista" }] },
+            { mes: "JULIO", tema: "theme-verano", tag: "Vacaciones", titulo: "☀️ Julio de Vacaciones y Celebración Patria", mensaje: "Disfruta la temporada con soluciones prácticas para el hogar y la familia.", efemerides: [{ dia: 5, nombre: "Día de la Independencia" }, { dia: 19, nombre: "Día del Niño (3er Domingo)" }, { dia: 24, nombre: "Natalicio del Libertador" }] },
+            { mes: "AGOSTO", tema: "theme-verano", tag: "Pre-Temporada", titulo: "🎒 Agosto: Prepárate con Anticipación para el Nuevo Ciclo", mensaje: "Organiza tu hogar y aprovecha las novedades de Tienda Al Brihi.", efemerides: [{ dia: 3, nombre: "Día de la Bandera" }, { dia: 15, nombre: "Temporada Vacacional" }] },
+            { mes: "SEPTIEMBRE", tema: "theme-clases", tag: "Regreso a Clases", titulo: "📚 Septiembre: Regreso a Clases con Energía y Organización", mensaje: "Artículos de utilidad diaria para acompañar el nuevo ciclo.", efemerides: [{ dia: 8, nombre: "Día de la Virgen del Valle" }, { dia: 14, nombre: "Fundación de Barquisimeto" }, { dia: 22, nombre: "Equinoccio de Otoño" }] },
+            { mes: "OCTUBRE", tema: "theme-otono", tag: "Temporada Otoño", titulo: "🍂 Octubre: Renovación del Hogar y Grandes Oportunidades", mensaje: "Adelanta tus compras con la atención cercana de Tienda Al Brihi.", efemerides: [{ dia: 12, nombre: "Día de la Resistencia Indígena" }, { dia: 31, nombre: "Ofertas Especiales de Temporada" }] },
+            { mes: "NOVIEMBRE", tema: "theme-blackfriday", tag: "Black Friday", titulo: "🏷️ Noviembre de Black Friday y Pre-Navidad", mensaje: "Aprovecha las promociones de temporada antes de las fiestas decembrinas.", efemerides: [{ dia: 18, nombre: "Día de la Chinita" }, { dia: 27, nombre: "Viernes Negro (Black Friday)" }] },
+            { mes: "DICIEMBRE", tema: "theme-navidad", tag: "❄️ Navidad", titulo: "❄️✨ ¡Feliz Navidad y Próspero Año Nuevo! ✨❄️", mensaje: "Agradecemos profundamente tu confianza y preferencia durante este año. Que esta Navidad llene tu hogar de paz, alegría y unión familiar, y que el próximo año venga cargado de salud, éxitos y bendiciones. ¡Seguimos a tu servicio!", efemerides: [{ dia: 8, nombre: "Día de la Inmaculada Concepción" }, { dia: 17, nombre: "Conmemoración del Libertador" }, { dia: 21, nombre: "Solsticio de Invierno / Espíritu de la Navidad" }, { dia: 24, nombre: "Nochebuena" }, { dia: 25, nombre: "Navidad" }, { dia: 31, nombre: "Fin de Año" }] }
         ];
 
-        // ==========================================
-        // 3. CÁLCULO ASTRONÓMICO (LUNA Y ESTACIONES)
-        // ==========================================
         function obtenerFaseLunar(fecha) {
             const lp = 2551443;
-            const nuevaLunaRef = new Date(1970, 0, 7, 20, 35, 0).getTime() / 1000;
-            const ahora = fecha.getTime() / 1000;
-            const fase = ((ahora - nuevaLunaRef) % lp) / lp;
-            const edadDias = fase * 29.53;
-
-            if (edadDias < 1.84) return "🌑 Luna Nueva";
-            if (edadDias < 5.53) return "🌒 Luna Creciente";
-            if (edadDias < 9.22) return "🌓 Cuarto Creciente";
-            if (edadDias < 12.91) return "🌔 Gibosa Creciente";
-            if (edadDias < 16.61) return "🌕 Luna Llena";
-            if (edadDias < 20.30) return "🌖 Gibosa Menguante";
-            if (edadDias < 23.99) return "🌗 Cuarto Menguante";
-            if (edadDias < 27.68) return "🌘 Luna Menguante";
+            const ref = new Date(1970, 0, 7, 20, 35, 0).getTime() / 1000;
+            const edad = (((fecha.getTime() / 1000) - ref) % lp) / lp * 29.53;
+            if (edad < 1.84) return "🌑 Luna Nueva";
+            if (edad < 5.53) return "🌒 Luna Creciente";
+            if (edad < 9.22) return "🌓 Cuarto Creciente";
+            if (edad < 12.91) return "🌔 Gibosa Creciente";
+            if (edad < 16.61) return "🌕 Luna Llena";
+            if (edad < 20.30) return "🌖 Gibosa Menguante";
+            if (edad < 23.99) return "🌗 Cuarto Menguante";
+            if (edad < 27.68) return "🌘 Luna Menguante";
             return "🌑 Luna Nueva";
         }
 
         function obtenerEstacion(fecha) {
-            const mes = fecha.getMonth();
-            const dia = fecha.getDate();
-            if ((mes === 2 && dia >= 20) || mes === 3 || mes === 4 || (mes === 5 && dia < 21)) {
-                return "🌸 Estación: Primavera";
-            }
-            if ((mes === 5 && dia >= 21) || mes === 6 || mes === 7 || (mes === 8 && dia < 22)) {
-                return "☀️ Estación: Verano";
-            }
-            if ((mes === 8 && dia >= 22) || mes === 9 || mes === 10 || (mes === 11 && dia < 21)) {
-                return "🍂 Estación: Otoño";
-            }
-            return "❄️ Estación: Invierno";
+            const m = fecha.getMonth(), d = fecha.getDate();
+            if ((m === 2 && d >= 20) || m === 3 || m === 4 || (m === 5 && d < 21)) return "🌸 Primavera";
+            if ((m === 5 && d >= 21) || m === 6 || m === 7 || (m === 8 && d < 22)) return "☀️ Verano";
+            if ((m === 8 && d >= 22) || m === 9 || m === 10 || (m === 11 && d < 21)) return "🍂 Otoño";
+            return "❄️ Invierno";
         }
 
-        // ==========================================
-        // 4. EFECTO VISUAL DE NIEVE Y ESTRELLAS (DICIEMBRE)
-        // ==========================================
         const canvas = document.getElementById("snowCanvas");
         const ctx = canvas.getContext("2d");
         let particles = [];
         let animacionActiva = false;
 
-        function resizeCanvas() {
-            canvas.width = window.innerWidth;
-            canvas.height = window.innerHeight;
-        }
+        function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
         window.addEventListener("resize", resizeCanvas);
         resizeCanvas();
 
         function crearParticulas() {
-            particles = [];
-            const cantidad = Math.min(75, Math.floor(window.innerWidth / 14));
-            for (let i = 0; i < cantidad; i++) {
-                particles.push({
-                    x: Math.random() * canvas.width,
-                    y: Math.random() * canvas.height,
-                    r: Math.random() * 3 + 1.2,
-                    speedY: Math.random() * 1.1 + 0.4,
-                    speedX: Math.random() * 0.6 - 0.3,
-                    esEstrella: Math.random() > 0.65,
-                    alpha: Math.random() * 0.7 + 0.3
-                });
-            }
+            particles = Array.from({ length: Math.min(70, Math.floor(window.innerWidth / 15)) }, () => ({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                r: Math.random() * 2.8 + 1.2,
+                speedY: Math.random() * 1.1 + 0.4,
+                speedX: Math.random() * 0.6 - 0.3,
+                esEstrella: Math.random() > 0.65,
+                alpha: Math.random() * 0.7 + 0.3
+            }));
         }
 
         function dibujarParticulas() {
-            if (!animacionActiva) {
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-                return;
-            }
+            if (!animacionActiva) { ctx.clearRect(0, 0, canvas.width, canvas.height); return; }
             ctx.clearRect(0, 0, canvas.width, canvas.height);
-            for (let p of particles) {
+            for (const p of particles) {
                 ctx.save();
                 ctx.globalAlpha = p.alpha;
                 if (p.esEstrella) {
@@ -924,19 +1241,13 @@
                 } else {
                     ctx.beginPath();
                     ctx.fillStyle = "#f8fafc";
-                    ctx.shadowBlur = 6;
-                    ctx.shadowColor = "#cbd5e1";
                     ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
                     ctx.fill();
                 }
                 ctx.restore();
-
                 p.y += p.speedY;
                 p.x += p.speedX;
-                if (p.y > canvas.height) {
-                    p.y = -10;
-                    p.x = Math.random() * canvas.width;
-                }
+                if (p.y > canvas.height) { p.y = -10; p.x = Math.random() * canvas.width; }
             }
             requestAnimationFrame(dibujarParticulas);
         }
@@ -944,170 +1255,843 @@
         function generarLuces() {
             const bar = document.getElementById("lightsBar");
             bar.innerHTML = "";
-            const num = Math.floor(window.innerWidth / 36);
-            for (let i = 0; i < num; i++) {
-                const bulb = document.createElement("div");
-                bulb.className = "light-bulb";
-                bar.appendChild(bulb);
+            for (let i = 0; i < Math.floor(window.innerWidth / 36); i++) {
+                const b = document.createElement("div");
+                b.className = "light-bulb";
+                bar.appendChild(b);
             }
         }
         generarLuces();
         window.addEventListener("resize", generarLuces);
 
-        // ==========================================
-        // 5. RENDERIZADO DEL CALENDARIO Y TEMPORADAS
-        // ==========================================
-        function mostrarToast(texto) {
-            const toast = document.getElementById("toast");
-            toast.textContent = texto;
-            toast.classList.add("show");
-            setTimeout(() => toast.classList.remove("show"), 3000);
-        }
+        function renderizarCalendario() {
+            const hoy = new Date();
+            const sel = document.getElementById("simMonth").value;
+            const mesActivo = sel === "auto" ? hoy.getMonth() : parseInt(sel, 10);
 
-        function renderizarTodo() {
-            const fechaReal = new Date();
-            const selector = document.getElementById("simMonth").value;
-            const mesActivoIndex = selector === "auto" ? fechaReal.getMonth() : parseInt(selector, 10);
-
-            const anioMostrar = (fechaReal.getMonth() === 11 && fechaReal.getFullYear() === 2026)
-                ? 2027
-                : fechaReal.getFullYear();
-
+            const baseYear = (hoy.getMonth() === 11 && hoy.getFullYear() === 2026) ? 2027 : hoy.getFullYear();
+            const anioMostrar = baseYear + yearOffset;
             document.getElementById("displayYear").textContent = anioMostrar;
 
-            document.getElementById("moonBadge").textContent = obtenerFaseLunar(fechaReal);
-            document.getElementById("seasonAstroBadge").textContent = obtenerEstacion(fechaReal);
+            document.getElementById("moonBadge").textContent = obtenerFaseLunar(hoy);
+            document.getElementById("seasonAstroBadge").textContent = `🌍 ${obtenerEstacion(hoy)}`;
 
-            const dataMes = TEMPORADAS_MENSUALES[mesActivoIndex];
+            const dataMes = TEMPORADAS_MENSUALES[mesActivo];
             document.body.className = dataMes.tema === "theme-navidad" ? "" : dataMes.tema;
             document.getElementById("seasonHeadline").textContent = dataMes.titulo;
             document.getElementById("seasonMessage").textContent = dataMes.mensaje;
 
-            const lightsBar = document.getElementById("lightsBar");
-            if (mesActivoIndex === 11) {
-                lightsBar.style.display = "flex";
-                if (!animacionActiva) {
-                    animacionActiva = true;
-                    crearParticulas();
-                    dibujarParticulas();
-                }
+            const lights = document.getElementById("lightsBar");
+            if (mesActivo === 11) {
+                lights.style.display = "flex";
+                if (!animacionActiva) { animacionActiva = true; crearParticulas(); dibujarParticulas(); }
             } else {
-                lightsBar.style.display = "none";
+                lights.style.display = "none";
                 animacionActiva = false;
-      }
+            }
 
-          document.getElementById("efemeridesTitle").textContent = `📅 Efemérides y Fechas Clave de ${dataMes.mes}`;
-            const efemList = document.getElementById("efemeridesList");
-            efemList.innerHTML = dataMes.efemerides
+            document.getElementById("efemeridesTitle").textContent = `📅 Efemérides de ${dataMes.mes} ${anioMostrar}`;
+            document.getElementById("efemeridesList").innerHTML = dataMes.efemerides
                 .map(e => `<div class="efemeride-pill"><strong>${e.dia} ${dataMes.mes.slice(0,3)}:</strong> ${e.nombre}</div>`)
                 .join("");
 
             const grid = document.getElementById("calendarGrid");
             grid.innerHTML = "";
 
-            TEMPORADAS_MENSUALES.forEach((infoMes, idx) => {
+            TEMPORADAS_MENSUALES.forEach((info, idx) => {
                 const card = document.createElement("article");
-                card.className = "month-card" + (idx === mesActivoIndex ? " active-month" : "");
+                card.className = "month-card" + (idx === mesActivo ? " active-month" : "");
 
                 let primerDia = new Date(anioMostrar, idx, 1).getDay();
-                primerDia = (primerDia === 0) ? 6 : primerDia - 1;
+                primerDia = primerDia === 0 ? 6 : primerDia - 1;
                 const totalDias = new Date(anioMostrar, idx + 1, 0).getDate();
 
-                let celdasHTML = "";
-                for (let b = 0; b < primerDia; b++) {
-                    celdasHTML += `<div class="day-cell"></div>`;
-                }
+                let celdas = "";
+                for (let b = 0; b < primerDia; b++) celdas += `<div class="day-cell empty"></div>`;
 
                 for (let d = 1; d <= totalDias; d++) {
-                    const diaSemana = new Date(anioMostrar, idx, d).getDay();
-                    const esDomingo = diaSemana === 0;
-                    const efemeride = infoMes.efemerides.find(e => e.dia === d);
-                    const esHoy = (anioMostrar === fechaReal.getFullYear() && idx === fechaReal.getMonth() && d === fechaReal.getDate());
+                    const iso = `${anioMostrar}-${String(idx + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+                    const dom = new Date(anioMostrar, idx, d).getDay() === 0;
+                    const ef = info.efemerides.find(x => x.dia === d);
+                    const esHoy = anioMostrar === hoy.getFullYear() && idx === hoy.getMonth() && d === hoy.getDate();
+                    const tieneAgenda = appData.agenda.some(a => a.fecha === iso);
 
-                    let clases = "day-cell";
-                    if (esDomingo) clases += " sunday";
-                    if (efemeride) clases += " holiday";
-                    if (esHoy) clases += " today";
+                    let cls = "day-cell";
+                    if (dom) cls += " sunday";
+                    if (ef) cls += " holiday";
+                    if (esHoy) cls += " today";
+                    if (tieneAgenda) cls += " has-personal";
 
-                    const onclickAttr = efemeride
-                        ? `onclick="mostrarToast('📌 ${d} de ${infoMes.mes}: ${efemeride.nombre}')"`
-                        : "";
-
-                    celdasHTML += `
-                        <div class="${clases}" ${onclickAttr} title="${efemeride ? efemeride.nombre : ''}">
-                            <span>${d}</span>
-                            ${efemeride ? '<span class="holiday-dot"></span>' : ''}
-                        </div>
-                    `;
+                    celdas += `<div class="${cls}" data-iso="${iso}" data-ef="${ef ? `${d} ${info.mes}: ${ef.nombre}` : ""}">${d}${ef ? '<span class="holiday-dot"></span>' : ""}</div>`;
                 }
 
-                card.innerHTML = `
+card.innerHTML = `
                     <div class="month-header">
-                        <span>${infoMes.mes} ${anioMostrar}</span>
-                        <span class="month-season-tag">${infoMes.tag}</span>
+                        <span>${info.mes} ${anioMostrar}</span>
+                        <span class="month-season-tag">${info.tag}</span>
                     </div>
-                    <div class="weekdays">
-                        <span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>
-                    </div>
-                    <div class="days-grid">
-                        ${celdasHTML}
-                    </div>
+                    <div class="weekdays"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+                    <div class="days-grid">${celdas}</div>
                 `;
                 grid.appendChild(card);
             });
+
+            grid.querySelectorAll(".day-cell:not(.empty)").forEach(cell => {
+                cell.addEventListener("click", () => {
+                    const iso = cell.dataset.iso;
+                    const ef = cell.dataset.ef;
+                    if (ef) mostrarToast(`📌 ${ef}`);
+                    document.getElementById("agendaFecha").value = iso;
+                    document.getElementById("agendaSelectedDateLabel").textContent = `Fecha seleccionada: ${iso}`;
+                    renderAgendaList();
+                    openModal("agendaModal");
+                });
+            });
         }
 
-        // ==========================================
-        // 6. LÓGICA DE PAGO MÓVIL (COPIADO DIRECTO)
-        // ==========================================
-        const pm = CONFIGURACION_TIENDA.pagoMovil;
-        document.getElementById("pmDataBox").innerHTML = `
-            <div class="pm-row"><span>Banco:</span> <strong>${pm.banco}</strong></div>
-            <div class="pm-row"><span>Teléfono:</span> <strong>${pm.telefono}</strong></div>
-            <div class="pm-row"><span>Cédula:</span> <strong>${pm.cedula}</strong></div>
-            <div class="pm-row"><span>Comercio:</span> <strong>${pm.titular}</strong></div>
-        `;
+        document.getElementById("prevYearBtn").addEventListener("click", () => { yearOffset--; renderizarCalendario(); });
+        document.getElementById("nextYearBtn").addEventListener("click", () => { yearOffset++; renderizarCalendario(); });
+        document.getElementById("simMonth").addEventListener("change", renderizarCalendario);
 
-        const payModal = document.getElementById("payModal");
-        document.getElementById("openPayModal").onclick = () => payModal.classList.add("open");
-        document.getElementById("closePayModal").onclick = () => payModal.classList.remove("open");
-        payModal.onclick = (e) => { if (e.target === payModal) payModal.classList.remove("open"); };
-
-        document.getElementById("copyPmBtn").onclick = () => {
-            const textoCopiar = `Pago Móvil - ${pm.titular}\nBanco: ${pm.banco}\nTeléfono: ${pm.telefono}\nCédula: ${pm.cedula}`;
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(textoCopiar).then(() => {
-                    mostrarToast("✅ ¡Datos de Pago Móvil copiados!");
-                    payModal.classList.remove("open");
-                }).catch(() => {
-                    copiarRespaldo(textoCopiar);
-                });
-            } else {
-                copiarRespaldo(textoCopiar);
+        function renderPagoMovil() {
+            const pm = appData.pagoMovil;
+            document.getElementById("pmDataBox").innerHTML = `
+                <div><strong>Banco:</strong> ${pm.banco}</div>
+                <div><strong>Teléfono:</strong> ${pm.telefono}</div>
+                <div><strong>Cédula:</strong> ${pm.cedula}</div>
+                <div><strong>Titular:</strong> ${pm.titular}</div>
+            `;
+            if (document.getElementById("cfgPmBanco")) {
+                document.getElementById("cfgPmBanco").value = pm.banco;
+                document.getElementById("cfgPmTel").value = pm.telefono;
+                document.getElementById("cfgPmCedula").value = pm.cedula;
+                document.getElementById("cfgPmTitular").value = pm.titular;
             }
+        }
+
+        document.getElementById("openPayModal").addEventListener("click", () => openModal("payModal"));
+
+        document.getElementById("copyPmBtn").addEventListener("click", () => {
+            const pm = appData.pagoMovil;
+            const txt = `Pago Móvil - ${pm.titular}\nBanco: ${pm.banco}\nTeléfono: ${pm.telefono}\nCédula: ${pm.cedula}`;
+            navigator.clipboard?.writeText(txt).then(() => mostrarToast("✅ Datos de Pago Móvil copiados")).catch(() => mostrarToast("Copia manual: " + pm.telefono));
+        });
+
+        async function fileSha256(file) {
+            const buf = await file.arrayBuffer();
+            const hash = await crypto.subtle.digest("SHA-256", buf);
+            return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, "0")).join("");
+        }
+
+        document.getElementById("runOcrBtn").addEventListener("click", async () => {
+            const fileInput = document.getElementById("ocrFileInput");
+            const nombre = document.getElementById("ocrNombre").value.trim();
+            const tel = document.getElementById("ocrTelefono").value.trim();
+
+            if (!nombre || !tel) {
+                mostrarToast("⚠️ Completa tu nombre, apellido y teléfono primero.");
+                return;
+            }
+            if (!fileInput.files || !fileInput.files[0]) {
+                mostrarToast("⚠️ Selecciona una imagen de capture.");
+                return;
+            }
+
+            const file = fileInput.files[0];
+            lastOcrFileHash = await fileSha256(file);
+
+            if (appData.capturesOcr.some(c => c.fileHash === lastOcrFileHash && c.estado !== "rechazado")) {
+                mostrarToast("🚫 Este capture ya fue enviado anteriormente (repetido).");
+                return;
+            }
+
+            mostrarToast("🔍 Analizando capture con OCR...");
+            try {
+                const { data: { text } } = await Tesseract.recognize(file, "spa+eng");
+                const clean = text.replace(/\s+/g, " ").trim();
+                document.getElementById("ocrRawSnippet").textContent = `Texto leído: ${clean.slice(0, 140) || "Sin texto claro, verifica manualmente"}`;
+
+                const fechaMatch = text.match(/(\d{2}[\/\-]\d{2}[\/\-]\d{2,4})/);
+                const refMatch = text.match(/\b(\d{6,})\b/);
+                const montoMatch = text.match(/(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})|\d+[.,]\d{2})/);
+
+                document.getElementById("ocrFechaDetectada").value = fechaMatch ? fechaMatch[1] : new Date().toLocaleDateString("es-VE");
+                if (refMatch) {
+                    document.getElementById("ocrRef6").value = refMatch[1].slice(-6);
+                }
+                if (montoMatch) {
+                    const num = parseFloat(montoMatch[1].replace(/\./g, "").replace(",", "."));
+                    if (!isNaN(num)) document.getElementById("ocrMontoDetectado").value = num.toFixed(2);
+                }
+
+                document.getElementById("ocrPreviewArea").style.display = "block";
+                mostrarToast("✅ OCR listo. Verifica los campos antes de enviar.");
+            } catch {
+                document.getElementById("ocrPreviewArea").style.display = "block";
+                mostrarToast("⚠️ No se pudo leer bien; ingresa los datos manualmente.");
+            }
+        });
+
+        document.getElementById("submitCaptureToAdminBtn").addEventListener("click", () => {
+            const nombre = document.getElementById("ocrNombre").value.trim();
+            const telefono = document.getElementById("ocrTelefono").value.trim().replace(/\D/g, "");
+            const fecha = document.getElementById("ocrFechaDetectada").value.trim();
+            const monto = parseFloat(document.getElementById("ocrMontoDetectado").value);
+            const moneda = document.getElementById("ocrMoneda").value;
+            const ref6 = document.getElementById("ocrRef6").value.trim();
+
+            if (!nombre || !telefono || isNaN(monto) || monto <= 0 || ref6.length < 4) {
+                mostrarToast("⚠️ Verifica nombre, teléfono, monto y referencia.");
+                return;
+            }
+
+            const refDuplicada = appData.capturesOcr.some(c => c.ref6 === ref6 && c.estado !== "rechazado");
+            if (refDuplicada) {
+                mostrarToast("🚫 Referencia repetida detectada. Capture bloqueado.");
+                return;
+            }
+
+            appData.capturesOcr.unshift({
+                id: "cap-" + Date.now(),
+                nombre,
+                telefono,
+                fecha,
+                monto,
+                moneda,
+                ref6,
+                fileHash: lastOcrFileHash,
+                estado: "pendiente",
+                creadoEn: new Date().toLocaleString("es-VE")
+            });
+            saveData(true);
+            renderAdminOcr();
+            document.getElementById("ocrPreviewArea").style.display = "none";
+            document.getElementById("ocrFileInput").value = "";
+            closeModal("payModal");
+            mostrarToast("📨 Capture enviado a Administración para confirmar.");
+        });
+
+        function calcularRestaUsd(cob) {
+            const totalUsd = Number(cob.precioUsd || 0);
+            const abonadoUsd = (cob.abonos || []).reduce((acc, ab) => acc + Number(ab.montoUsd || 0), 0);
+            return Math.max(0, Number((totalUsd - abonadoUsd).toFixed(2)));
+        }
+
+function agregarAbonoACobranza(cobId, monto, moneda, fecha, ref6 = "MANUAL") {
+            const cob = appData.cobranzas.find(c => c.id === cobId);
+            if (!cob) return false;
+            const rate = Number(appData.bcvRate || 50);
+            const montoNum = Number(monto);
+            const montoBs = moneda === "VES" ? montoNum : Number((montoNum * rate).toFixed(2));
+            const montoUsd = moneda === "USD" ? montoNum : Number((montoNum / rate).toFixed(2));
+
+            cob.abonos = cob.abonos || [];
+            cob.abonos.push({
+                id: "ab-" + Date.now() + "-" + Math.floor(Math.random() * 100),
+                fecha: fecha || new Date().toLocaleDateString("es-VE"),
+                montoBs,
+                montoUsd,
+                tasaUsada: rate,
+                ref6
+            });
+
+            const nuevaRestaUsd = calcularRestaUsd(cob);
+            cob.estado = nuevaRestaUsd <= 0.009 ? "cancelada" : "pendiente";
+            saveData(true);
+            renderAdminCobranza();
+            if (activeClientPhone === cob.telefono) renderClientAccount();
+            return true;
+        }
+
+        document.getElementById("createCobranzaBtn").addEventListener("click", () => {
+            const nombre = document.getElementById("cobNombre").value.trim();
+            const telefono = document.getElementById("cobTelefono").value.trim().replace(/\D/g, "");
+            const ubicacion = document.getElementById("cobUbicacion").value.trim();
+            const diaCobro = document.getElementById("cobDiaCobro").value.trim();
+            const fechaEntrega = document.getElementById("cobFechaEntrega").value;
+            const articulos = document.getElementById("cobArticulos").value.trim();
+            const precioUsd = parseFloat(document.getElementById("cobPrecioUsd").value);
+
+            if (!nombre || !telefono || !articulos || isNaN(precioUsd) || precioUsd <= 0) {
+                mostrarToast("⚠️ Completa nombre, teléfono, artículos y precio.");
+                return;
+            }
+
+            appData.cobranzas.unshift({
+                id: "cob-" + Date.now(),
+                nombre,
+                telefono,
+                ubicacion,
+                diaCobro,
+                fechaEntrega,
+                articulos,
+                precioUsd,
+                estado: "pendiente",
+                abonos: []
+            });
+            saveData(true);
+            renderAdminCobranza();
+            ["cobNombre", "cobTelefono", "cobUbicacion", "cobDiaCobro", "cobFechaEntrega", "cobArticulos", "cobPrecioUsd"]
+                .forEach(id => document.getElementById(id).value = "");
+            mostrarToast("✅ Tarjeta de cobranza creada.");
+        });
+
+        function renderAdminCobranza() {
+            const cont = document.getElementById("adminCobranzaList");
+            if (!cont) return;
+            const rate = Number(appData.bcvRate || 50);
+
+            if (!appData.cobranzas.length) {
+                cont.innerHTML = `<p style="color:#94a3b8;font-size:0.86rem;">No hay tarjetas de cobranza registradas aún.</p>`;
+                return;
+            }
+
+            cont.innerHTML = appData.cobranzas.map(cob => {
+                const restaUsd = calcularRestaUsd(cob);
+                const restaBs = (restaUsd * rate).toFixed(2);
+                const precioBs = (Number(cob.precioUsd) * rate).toFixed(2);
+                const cancelada = restaUsd <= 0.009;
+
+                const filasAbonos = (cob.abonos || []).map(ab => `
+                    <tr>
+                        <td>${ab.fecha}</td>
+                        <td>Bs ${Number(ab.montoBs).toFixed(2)} ($${Number(ab.montoUsd).toFixed(2)})</td>
+                        <td>Ref: ${ab.ref6}</td>
+                    </tr>
+                `).join("") || `<tr><td colspan="3" style="color:#94a3b8;">Sin abonos registrados</td></tr>`;
+
+                return `
+                    <div class="cobranza-card">
+                        <div class="cobranza-header">
+                            <div><strong>Cliente:</strong> ${cob.nombre}</div>
+                            <div><strong>Tel:</strong> ${cob.telefono}</div>
+                            <div><strong>Ubicación:</strong> ${cob.ubicacion || "-"}</div>
+                            <div><strong>Día Cobro:</strong> ${cob.diaCobro || "-"}</div>
+                            <div><strong>Entrega:</strong> ${cob.fechaEntrega || "-"}</div>
+                            <div><strong>Artículos:</strong> ${cob.articulos}</div>
+                            <div><strong>Precio:</strong> $${Number(cob.precioUsd).toFixed(2)} (Bs ${precioBs})</div>
+                            <div>
+                                <strong>Resta:</strong> $${restaUsd.toFixed(2)} (Bs ${restaBs})
+                                <span class="status-badge ${cancelada ? "status-cancelada" : "status-pendiente"}">${cancelada ? "CANCELADA" : "PENDIENTE"}</span>
+                            </div>
+                        </div>
+
+                        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+                            <input type="date" id="abFecha-${cob.id}" value="${new Date().toISOString().slice(0,10)}" style="max-width:160px;">
+                            <input type="number" step="0.01" id="abMonto-${cob.id}" placeholder="Monto abono" style="max-width:140px;">
+                            <select id="abMoneda-${cob.id}">
+                                <option value="VES">Bs</option>
+                                <option value="USD">USD ($)</option>
+                            </select>
+                            <button type="button" class="btn-success" onclick="manualAbonar('${cob.id}')">➕ Registrar Abono</button>
+                            <button type="button" class="btn-danger" onclick="eliminarCobranza('${cob.id}')">🗑️</button>
+                        </div>
+
+                        <table class="abono-table">
+                            <thead><tr><th>Fecha</th><th>Abono</th><th>Detalle</th></tr></thead>
+                            <tbody>${filasAbonos}</tbody>
+                        </table>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        window.manualAbonar = function(cobId) {
+            const fecha = document.getElementById(`abFecha-${cobId}`).value;
+            const monto = parseFloat(document.getElementById(`abMonto-${cobId}`).value);
+            const moneda = document.getElementById(`abMoneda-${cobId}`).value;
+            if (isNaN(monto) || monto <= 0) {
+                mostrarToast("⚠️ Ingresa un monto de abono válido.");
+                return;
+            }
+            agregarAbonoACobranza(cobId, monto, moneda, fecha, "MANUAL");
+            mostrarToast("✅ Abono aplicado y resta actualizada.");
         };
 
-        function copiarRespaldo(texto) {
-            const area = document.createElement("textarea");
-            area.value = texto;
-            area.style.position = "fixed";
-            area.style.opacity = "0";
-            document.body.appendChild(area);
-            area.select();
-            try {
-                document.execCommand("copy");
-                mostrarToast("✅ ¡Datos de Pago Móvil copiados!");
-                payModal.classList.remove("open");
-            } catch (err) {
-                mostrarToast("⚠️ No se pudo copiar automáticamente");
+        window.eliminarCobranza = function(cobId) {
+            appData.cobranzas = appData.cobranzas.filter(c => c.id !== cobId);
+            saveData(true);
+            renderAdminCobranza();
+        };
+
+        function renderAdminOcr() {
+            const cont = document.getElementById("adminOcrList");
+            const pendientes = appData.capturesOcr.filter(c => c.estado === "pendiente");
+            document.getElementById("pendingOcrCount").textContent = pendientes.length;
+            if (!cont) return;
+
+            if (!appData.capturesOcr.length) {
+                cont.innerHTML = `<p style="color:#94a3b8;font-size:0.86rem;">No hay captures enviados aún.</p>`;
+                return;
             }
-            document.body.removeChild(area);
+
+            const opcionesCob = appData.cobranzas
+                .map(c => `<option value="${c.id}">${c.nombre} (${c.telefono}) - Resta $${calcularRestaUsd(c).toFixed(2)}</option>`)
+                .join("");
+
+            cont.innerHTML = appData.capturesOcr.map(cap => `
+                <div class="cobranza-card">
+                    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+                        <strong>${cap.nombre} (${cap.telefono})</strong>
+                        <span class="status-badge ${cap.estado === "aceptado" ? "status-cancelada" : "status-pendiente"}">${cap.estado.toUpperCase()}</span>
+                    </div>
+                    <div style="font-size:0.85rem;margin:6px 0;">
+                        Fecha: <strong>${cap.fecha}</strong> | Monto: <strong>${cap.moneda === "VES" ? "Bs " : "$"}${Number(cap.monto).toFixed(2)}</strong> | Ref6: <strong>${cap.ref6}</strong>
+                    </div>
+                    ${cap.estado === "pendiente" ? `
+                        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
+                            <select id="selCob-${cap.id}" style="flex:1;min-width:200px;">${opcionesCob || '<option value="">Sin tarjetas de cobranza</option>'}</select>
+                            <button type="button" class="btn-success" onclick="aprobarCapture('${cap.id}')">✔️ Aceptar y Descontar</button>
+                            <button type="button" class="btn-danger" onclick="rechazarCapture('${cap.id}')">✖ Rechazar</button>
+                        </div>
+                    ` : ""}
+                </div>
+            `).join("");
         }
 
-        document.getElementById("simMonth").addEventListener("change", renderizarTodo);
-        renderizarTodo();
+        window.aprobarCapture = function(capId) {
+            const cap = appData.capturesOcr.find(c => c.id === capId);
+            const cobId = document.getElementById(`selCob-${capId}`)?.value;
+            if (!cap) return;
+            if (!cobId) {
+                mostrarToast("⚠️ Crea primero una tarjeta de cobranza para asignar este abono.");
+                return;
+            }
+            agregarAbonoACobranza(cobId, cap.monto, cap.moneda, cap.fecha, `OCR-${cap.ref6}`);
+            cap.estado = "aceptado";
+            saveData(true);
+            renderAdminOcr();
+            mostrarToast("✅ Capture aceptado y descontado de la resta.");
+        };
+
+        window.rechazarCapture = function(capId) {
+            const cap = appData.capturesOcr.find(c => c.id === capId);
+            if (!cap) return;
+            cap.estado = "rechazado";
+            saveData(true);
+            renderAdminOcr();
+            mostrarToast("❌ Capture rechazado.");
+        };
+
+        function renderNotificaciones() {
+            document.getElementById("notifCount").textContent = appData.notificaciones.length;
+            const list = document.getElementById("notifListContainer");
+            if (list) {
+                list.innerHTML = appData.notificaciones.length
+                    ? appData.notificaciones.map(n => `
+                        <div class="cobranza-card" style="margin-bottom:0;">
+                            <div style="font-size:0.76rem;color:var(--accent-primary);font-weight:700;">${n.categoria} • ${n.fecha}</div>
+                            <div style="font-weight:800;margin:3px 0;">${n.titulo}</div>
+                            <div style="font-size:0.86rem;color:#cbd5e1;">${n.mensaje}</div>
+                        </div>
+                    `).join("")
+                    : `<p style="color:#94a3b8;">No hay avisos publicados.</p>`;
+            }
+
+const adminList = document.getElementById("adminNotifList");
+            if (adminList) {
+                adminList.innerHTML = appData.notificaciones.map(n => `
+                    <div class="cobranza-card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                        <div><strong>[${n.categoria}] ${n.titulo}:</strong> ${n.mensaje}</div>
+                        <button type="button" class="btn-danger" onclick="borrarNotif('${n.id}')">🗑️</button>
+                    </div>
+                `).join("");
+            }
+        }
+
+        document.getElementById("openNotifBtn").addEventListener("click", () => {
+            renderNotificaciones();
+            openModal("notifModal");
+        });
+
+        document.getElementById("addNotifBtn").addEventListener("click", () => {
+            const categoria = document.getElementById("notifCategoria").value;
+            const titulo = document.getElementById("notifTitulo").value.trim();
+            const mensaje = document.getElementById("notifMensaje").value.trim();
+            if (!titulo || !mensaje) {
+                mostrarToast("⚠️ Escribe título y mensaje para el aviso.");
+                return;
+            }
+            appData.notificaciones.unshift({
+                id: "n-" + Date.now(),
+                categoria,
+                titulo,
+                mensaje,
+                fecha: new Date().toLocaleDateString("es-VE")
+            });
+            saveData(true);
+            renderNotificaciones();
+            document.getElementById("notifTitulo").value = "";
+            document.getElementById("notifMensaje").value = "";
+            mostrarToast("🔔 Notificación publicada.");
+        });
+
+        window.borrarNotif = function(id) {
+            appData.notificaciones = appData.notificaciones.filter(n => n.id !== id);
+            saveData(true);
+            renderNotificaciones();
+        };
+
+        document.getElementById("openClientPortalBtn").addEventListener("click", () => openModal("clientModal"));
+
+        document.getElementById("enterClientRoomBtn").addEventListener("click", () => {
+            const name = document.getElementById("clientNameInput").value.trim();
+            const phone = document.getElementById("clientPhoneInput").value.trim().replace(/\D/g, "");
+            if (!name || !phone) {
+                mostrarToast("⚠️ Ingresa tu nombre, apellido y teléfono.");
+                return;
+            }
+            activeClientName = name;
+            activeClientPhone = phone;
+            if (!appData.chats[phone]) appData.chats[phone] = [];
+            saveData(true);
+            document.getElementById("clientWorkspace").style.display = "block";
+            renderClientChat();
+            renderClientAccount();
+            mostrarToast("🔓 Sala privada abierta.");
+        });
+
+        document.querySelectorAll("[data-ctab]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                document.querySelectorAll("[data-ctab]").forEach(b => b.classList.remove("active"));
+                document.querySelectorAll("#clientWorkspace .tab-panel").forEach(p => p.classList.remove("active"));
+                btn.classList.add("active");
+                document.getElementById(btn.dataset.ctab).classList.add("active");
+            });
+        });
+
+        function renderClientChat() {
+            const box = document.getElementById("clientChatBox");
+            const msgs = appData.chats[activeClientPhone] || [];
+            box.innerHTML = msgs.length
+                ? msgs.map(m => `
+                    <div class="chat-msg ${m.sender === "admin" ? "admin" : ""}">
+                        <div style="font-size:0.74rem;opacity:0.8;"><strong>${m.sender === "admin" ? "Tienda Al Brihi" : m.name}</strong> • ${m.asunto || ""} • ${m.time}</div>
+                        <div style="margin-top:3px;">${m.text}</div>
+                    </div>
+                `).join("")
+                : `<p style="color:#94a3b8;font-size:0.84rem;">Inicia tu conversación privada para pedidos, garantías o quejas.</p>`;
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function sendClientMessage(texto, reaccion = false) {
+            if (!activeClientPhone) return;
+            const asunto = document.getElementById("chatAsunto").value;
+            appData.chats[activeClientPhone] = appData.chats[activeClientPhone] || [];
+            appData.chats[activeClientPhone].push({
+                sender: "client",
+                name: activeClientName,
+                asunto: reaccion ? "Reacción" : asunto,
+                text: texto,
+                time: new Date().toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" })
+            });
+            saveData(true);
+            renderClientChat();
+            renderAdminChats();
+        }
+
+        document.getElementById("clientSendChatBtn").addEventListener("click", () => {
+            const inp = document.getElementById("clientChatInput");
+            const txt = inp.value.trim();
+            if (!txt) return;
+            sendClientMessage(txt, false);
+            inp.value = "";
+        });
+
+        document.getElementById("clientReactBtn").addEventListener("click", () => {
+            sendClientMessage("👍 ¡Recibido / De acuerdo!", true);
+        });
+
+        function renderClientAccount() {
+            const matches = appData.cobranzas.filter(c => c.telefono === activeClientPhone);
+            const rate = Number(appData.bcvRate || 50);
+            const cont = document.getElementById("clientAccountSummary");
+            if (!matches.length) {
+                cont.innerHTML = `<p style="color:#94a3b8;font-size:0.86rem;">No hay tarjetas de cobranza vinculadas a ${activeClientPhone} todavía.</p>`;
+                return;
+            }
+            cont.innerHTML = matches.map(cob => {
+                const restaUsd = calcularRestaUsd(cob);
+                return `
+                    <div class="cobranza-card">
+                        <div><strong>Artículos:</strong> ${cob.articulos}</div>
+                        <div><strong>Precio Total:</strong> $${Number(cob.precioUsd).toFixed(2)}</div>
+                        <div><strong>Resta Actual:</strong> $${restaUsd.toFixed(2)} (Bs ${(restaUsd * rate).toFixed(2)}) — <strong>${restaUsd <= 0.009 ? "CANCELADA" : "PENDIENTE"}</strong></div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function renderAdminChats() {
+            const sel = document.getElementById("adminChatClientSelect");
+            if (!sel) return;
+            const phones = Object.keys(appData.chats);
+            const prev = sel.value;
+            sel.innerHTML = phones.length
+                ? phones.map(p => `<option value="${p}">${p}</option>`).join("")
+                : `<option value="">Sin chats activos</option>`;
+            if (prev && phones.includes(prev)) sel.value = prev;
+
+            const currentPhone = sel.value;
+            const box = document.getElementById("adminChatBox");
+            if (!currentPhone) {
+                box.innerHTML = `<p style="color:#94a3b8;font-size:0.84rem;">Aún no hay mensajes de clientes.</p>`;
+                return;
+            }
+            const msgs = appData.chats[currentPhone] || [];
+            box.innerHTML = msgs.map(m => `
+                <div class="chat-msg ${m.sender === "admin" ? "admin" : ""}">
+                    <div style="font-size:0.74rem;opacity:0.8;"><strong>${m.sender === "admin" ? "Admin" : m.name}</strong> • ${m.asunto || ""} • ${m.time}</div>
+                    <div style="margin-top:3px;">${m.text}</div>
+                </div>
+            `).join("");
+            box.scrollTop = box.scrollHeight;
+        }
+
+        document.getElementById("adminChatClientSelect").addEventListener("change", renderAdminChats);
+        document.getElementById("adminSendReplyBtn").addEventListener("click", () => {
+            const phone = document.getElementById("adminChatClientSelect").value;
+            const inp = document.getElementById("adminReplyInput");
+            const txt = inp.value.trim();
+            if (!phone || !txt) return;
+            appData.chats[phone].push({
+                sender: "admin",
+                name: "Tienda Al Brihi",
+                asunto: "Respuesta Oficial",
+                text: txt,
+                time: new Date().toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" })
+            });
+            saveData(true);
+            inp.value = "";
+            renderAdminChats();
+            if (activeClientPhone === phone) renderClientChat();
+        });
+
+        document.getElementById("openAgendaBtn").addEventListener("click", () => {
+            if (!document.getElementById("agendaFecha").value) {
+                document.getElementById("agendaFecha").value = new Date().toISOString().slice(0, 10);
+            }
+            renderAgendaList();
+            openModal("agendaModal");
+        });
+
+        document.getElementById("saveAgendaBtn").addEventListener("click", () => {
+            const tipo = document.getElementById("agendaTipo").value;
+            const fecha = document.getElementById("agendaFecha").value;
+            const hora = document.getElementById("agendaHora").value;
+            const texto = document.getElementById("agendaTexto").value.trim();
+            if (!fecha || !texto) {
+                mostrarToast("⚠️ Selecciona fecha y escribe un detalle.");
+                return;
+            }
+            appData.agenda.unshift({ id: "ag-" + Date.now(), tipo, fecha, hora, texto });
+            saveData(false);
+            renderizarCalendario();
+            renderAgendaList();
+            document.getElementById("agendaTexto").value = "";
+            mostrarToast("✅ Guardado en tu agenda personal.");
+        });
+
+function renderAgendaList() {
+            const cont = document.getElementById("agendaItemsList");
+            if (!cont) return;
+            if (!appData.agenda.length) {
+                cont.innerHTML = `<p style="color:#94a3b8;font-size:0.86rem;">No tienes registros en tu agenda.</p>`;
+                return;
+            }
+            cont.innerHTML = appData.agenda.map(item => `
+                <div class="cobranza-card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:0;">
+                    <div><strong>${item.tipo}</strong> • ${item.fecha} ${item.hora ? "a las " + item.hora : ""}<br><span style="color:#cbd5e1;">${item.texto}</span></div>
+                    <button type="button" class="btn-danger" onclick="borrarAgenda('${item.id}')">🗑️</button>
+                </div>
+            `).join("");
+        }
+
+        window.borrarAgenda = function(id) {
+            appData.agenda = appData.agenda.filter(a => a.id !== id);
+            saveData(false);
+            renderizarCalendario();
+            renderAgendaList();
+        };
+
+        setInterval(() => {
+            const ahora = new Date();
+            const isoHoy = ahora.toISOString().slice(0, 10);
+            const hhmm = ahora.toTimeString().slice(0, 5);
+            appData.agenda.forEach(item => {
+                if (item.fecha === isoHoy && item.hora === hhmm) {
+                    mostrarToast(`⏰ ${item.tipo}: ${item.texto}`);
+                }
+            });
+        }, 30000);
+
+        let secretTaps = 0;
+        let secretTimer = null;
+
+        document.getElementById("brandSecretTrigger").addEventListener("click", () => {
+            secretTaps++;
+            clearTimeout(secretTimer);
+            secretTimer = setTimeout(() => { secretTaps = 0; }, 2500);
+            if (secretTaps >= 7) {
+                secretTaps = 0;
+                document.getElementById("adminPassInput").value = "";
+                openModal("adminAuthModal");
+            }
+        });
+
+        document.getElementById("verifyAdminPassBtn").addEventListener("click", () => {
+            const pass = document.getElementById("adminPassInput").value;
+            if (pass === ADMIN_PASS) {
+                closeModal("adminAuthModal");
+                cargarCamposConfigAdmin();
+                renderAdminCobranza();
+                renderAdminOcr();
+                renderNotificaciones();
+                renderAdminChats();
+                openModal("adminPanelModal");
+            } else {
+                mostrarToast("❌ Contraseña incorrecta.");
+            }
+        });
+
+        document.querySelectorAll("[data-atab]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                document.querySelectorAll("[data-atab]").forEach(b => b.classList.remove("active"));
+                document.querySelectorAll("#adminPanelModal .tab-panel").forEach(p => p.classList.remove("active"));
+                btn.classList.add("active");
+                document.getElementById(btn.dataset.atab).classList.add("active");
+            });
+        });
+
+        function cargarCamposConfigAdmin() {
+            renderBcvBadge();
+            renderPagoMovil();
+            document.getElementById("fbApiKey").value = appData.firebase.apiKey || "";
+            document.getElementById("fbDbUrl").value = appData.firebase.databaseURL || "";
+            document.getElementById("fbProjectId").value = appData.firebase.projectId || "";
+            document.getElementById("fbAppId").value = appData.firebase.appId || "";
+        }
+
+        document.getElementById("fetchBcvNowBtn").addEventListener("click", () => consultarApiBcv(true));
+
+        document.getElementById("saveBcvManualBtn").addEventListener("click", () => {
+            const val = parseFloat(document.getElementById("cfgBcvRate").value);
+            if (isNaN(val) || val <= 0) {
+                mostrarToast("⚠️ Ingresa una tasa válida.");
+                return;
+            }
+            appData.bcvRate = val;
+            saveData(true);
+            renderAdminCobranza();
+            mostrarToast("✅ Tasa BCV manual guardada.");
+        });
+
+        document.getElementById("savePmBtn").addEventListener("click", () => {
+            appData.pagoMovil = {
+                banco: document.getElementById("cfgPmBanco").value.trim(),
+                telefono: document.getElementById("cfgPmTel").value.trim(),
+                cedula: document.getElementById("cfgPmCedula").value.trim(),
+                titular: document.getElementById("cfgPmTitular").value.trim()
+            };
+            saveData(true);
+            mostrarToast("✅ Datos de Pago Móvil actualizados.");
+        });
+
+        function conectarFirebase(cfg, mostrarAviso = true) {
+            const cleanUrl = (cfg.databaseURL || "").trim().replace(/\/+$/, "");
+            if (!cfg.apiKey || !cleanUrl || !cfg.projectId) return;
+            try {
+                if (!firebase.apps.length) {
+                    firebase.initializeApp({ ...cfg, databaseURL: cleanUrl });
+                }
+                const db = firebase.database();
+                dbRef = db.ref("tienda_al_brihi_v2");
+                dbRef.on("value", snap => {
+                    const cloud = snap.val();
+                    if (cloud && typeof cloud === "object") {
+                        appData = {
+                            ...appData,
+                            pagoMovil: { ...appData.pagoMovil, ...(cloud.pagoMovil || {}) },
+                            bcvRate: cloud.bcvRate !== undefined ? cloud.bcvRate : appData.bcvRate,
+                            bcvUpdatedAt: cloud.bcvUpdatedAt || appData.bcvUpdatedAt,
+                            cobranzas: Array.isArray(cloud.cobranzas) ? cloud.cobranzas : [],
+                            capturesOcr: Array.isArray(cloud.capturesOcr) ? cloud.capturesOcr : [],
+                            notificaciones: Array.isArray(cloud.notificaciones) ? cloud.notificaciones : appData.notificaciones,
+                            chats: (cloud.chats && typeof cloud.chats === "object") ? cloud.chats : {},
+                            firebase: { ...cfg, databaseURL: cleanUrl }
+                        };
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+                        renderPagoMovil();
+                        renderNotificaciones();
+                        renderBcvBadge();
+                        renderAdminCobranza();
+                        renderAdminOcr();
+                        renderAdminChats();
+                        if (activeClientPhone) {
+                            renderClientChat();
+                            renderClientAccount();
+                        }
+                    }
+                });
+                document.getElementById("syncBadge").textContent = "☁️ Firebase Activo";
+                if (mostrarAviso) mostrarToast("✅ Conectado a Firebase Realtime Database.");
+            } catch {
+                if (mostrarAviso) mostrarToast("⚠️ Revisa los datos de configuración de Firebase.");
+            }
+        }
+
+        document.getElementById("connectFirebaseBtn").addEventListener("click", () => {
+            const cfg = {
+                apiKey: document.getElementById("fbApiKey").value.trim(),
+                databaseURL: document.getElementById("fbDbUrl").value.trim().replace(/\/+$/, ""),
+                projectId: document.getElementById("fbProjectId").value.trim(),
+                appId: document.getElementById("fbAppId").value.trim()
+            };
+            appData.firebase = cfg;
+            saveData(false);
+            conectarFirebase(cfg, true);
+        });
+
+        document.getElementById("exportJsonBtn").addEventListener("click", () => {
+            const blob = new Blob([JSON.stringify(appData, null, 2)], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `respaldo-al-brihi-${new Date().toISOString().slice(0,10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            mostrarToast("⬇️ Respaldo JSON descargado.");
+        });
+
+document.getElementById("importJsonInput").addEventListener("change", e => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = ev => {
+                try {
+                    const imported = JSON.parse(ev.target.result);
+                    appData = { ...appData, ...imported };
+                    saveData(true);
+                    renderAdminCobranza();
+                    renderAdminOcr();
+                    renderNotificaciones();
+                    renderizarCalendario();
+                    mostrarToast("⬆️ Respaldo JSON importado.");
+                } catch {
+                    mostrarToast("❌ Archivo JSON inválido.");
+                }
+            };
+            reader.readAsText(file);
+        });
+
+        renderPagoMovil();
+        renderNotificaciones();
+        renderBcvBadge();
+        renderizarCalendario();
+        consultarApiBcv(false);
+        if (appData.firebase.apiKey && appData.firebase.databaseURL) {
+            conectarFirebase(appData.firebase, false);
+        }
     </script>
 </body>
 </html>
-      
-      
